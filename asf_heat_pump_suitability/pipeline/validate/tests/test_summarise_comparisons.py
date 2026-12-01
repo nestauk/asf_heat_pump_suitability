@@ -130,7 +130,7 @@ def df_summary(mocker):
     return summarise_comparisons.generate_df_comparison_summary(rows=rows)
 
 
-def _row(df: pl.DataFrame, local_authority: str, stage: str) -> dict:
+def _get_dict_summary_row(df: pl.DataFrame, local_authority: str, stage: str) -> dict:
     """
     Get one LA and stage row of the summary table.
 
@@ -172,7 +172,9 @@ def test_summary_has_one_row_per_expected_la_and_stage_with_its_status(df_summar
 
 def test_summary_flattens_the_keys_each_stage_has(df_summary):
     """Each JSON key becomes columns; a key the stage does not have is null."""
-    row = _row(df_summary, "east_lothian", "compute_contextual_features")
+    row = _get_dict_summary_row(
+        df_summary, "east_lothian", "compute_contextual_features"
+    )
     assert (
         row["schema_version"],
         row["clusters_new"],
@@ -183,7 +185,9 @@ def test_summary_flattens_the_keys_each_stage_has(df_summary):
         "which this stage has not, should give null columns"
     )
 
-    tech_counts = _row(df_summary, "east_lothian", "decision_tree")["tech_counts"]
+    tech_counts = _get_dict_summary_row(df_summary, "east_lothian", "decision_tree")[
+        "tech_counts"
+    ]
     assert [tech["n_delta"] for tech in tech_counts] == [
         0,
         0,
@@ -195,7 +199,7 @@ def test_summary_flattens_the_keys_each_stage_has(df_summary):
 
 def test_summary_uses_the_newest_of_two_json_files(df_summary):
     """A second JSON is counted and listed, and the newest one is used."""
-    row = _row(df_summary, "east_lothian", "add_features")
+    row = _get_dict_summary_row(df_summary, "east_lothian", "add_features")
     assert (
         row["n_json_files"],
         row["release_date_old"],
