@@ -83,7 +83,7 @@ def df_summary(mocker):
     east_lothian_files = [
         _generate_dict_s3_comparison_file(
             path=f"{EAST_LOTHIAN_DIR}/{path.name}",
-            summary=_load_fixture(path.name),
+            summary=_load_fixture(name=path.name),
             minute=27,
         )
         for path in sorted(FIXTURE_DIR.glob("*_20261013_vs_20261014.json"))
@@ -92,7 +92,7 @@ def df_summary(mocker):
     # written earlier (09:05). It is a copy of the real JSON with a changed
     # release_date_old, so it is added after the loop.
     add_features_old = copy.deepcopy(
-        _load_fixture("add_features_east_lothian_20261013_vs_20261014.json")
+        _load_fixture(name="add_features_east_lothian_20261013_vs_20261014.json")
     )
     add_features_old["release_date_old"] = "20260907"
     east_lothian_files.append(
@@ -173,7 +173,9 @@ def test_summary_has_one_row_per_expected_la_and_stage_with_its_status(df_summar
 def test_summary_flattens_the_keys_each_stage_has(df_summary):
     """Each JSON key becomes columns; a key the stage does not have is null."""
     row = _get_dict_summary_row(
-        df_summary, "east_lothian", "compute_contextual_features"
+        df=df_summary,
+        local_authority="east_lothian",
+        stage="compute_contextual_features",
     )
     assert (
         row["schema_version"],
@@ -185,9 +187,9 @@ def test_summary_flattens_the_keys_each_stage_has(df_summary):
         "which this stage has not, should give null columns"
     )
 
-    tech_counts = _get_dict_summary_row(df_summary, "east_lothian", "decision_tree")[
-        "tech_counts"
-    ]
+    tech_counts = _get_dict_summary_row(
+        df=df_summary, local_authority="east_lothian", stage="decision_tree"
+    )["tech_counts"]
     assert [tech["n_delta"] for tech in tech_counts] == [
         0,
         0,
@@ -199,7 +201,9 @@ def test_summary_flattens_the_keys_each_stage_has(df_summary):
 
 def test_summary_uses_the_newest_of_two_json_files(df_summary):
     """A second JSON is counted and listed, and the newest one is used."""
-    row = _get_dict_summary_row(df_summary, "east_lothian", "add_features")
+    row = _get_dict_summary_row(
+        df=df_summary, local_authority="east_lothian", stage="add_features"
+    )
     assert (
         row["n_json_files"],
         row["release_date_old"],
@@ -318,7 +322,7 @@ def test_summary_stops_on_a_json_of_another_schema_version(mocker):
     mocker.patch.object(
         compare_versions, "get_str_stage_output_path", side_effect=FileNotFoundError
     )
-    summary = _load_fixture("uprns_east_lothian_20261013_vs_20261014.json")
+    summary = _load_fixture(name="uprns_east_lothian_20261013_vs_20261014.json")
     summary["schema_version"] = 3
     with pytest.raises(ValueError, match="schema_version 3"):
         summarise_comparisons.generate_list_dict_la_summary_rows(
