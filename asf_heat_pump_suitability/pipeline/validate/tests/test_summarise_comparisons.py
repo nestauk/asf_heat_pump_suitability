@@ -422,8 +422,8 @@ class TestGenerateStrSummaryMarkdown:
         assert "| no change |" in lines["uprns"], "A row with no change should say so"
 
 
-class TestColumnsByJsonKey:
-    """Tests for `COLUMNS_BY_JSON_KEY` and the other keys the script reads."""
+class TestJsonNumbersToRead:
+    """Tests for `JSON_NUMBERS_TO_READ` and the other numbers the script reads."""
 
     def test_reader_keys_match_what_compare_versions_writes(self):
         """The keys this script reads are exactly the keys compare_versions writes."""
@@ -462,13 +462,13 @@ class TestColumnsByJsonKey:
                     df_uprns_new=df.select("UPRN"),
                 )
             )
-        for key, sub_keys in summarise_comparisons.COLUMNS_BY_JSON_KEY.items():
-            assert set(written[key]) == set(sub_keys), (
-                f"compare_versions writes {sorted(written[key])} under {key!r}, "
-                f"but the reader expects {sorted(sub_keys)}"
+        for section, numbers in summarise_comparisons.JSON_NUMBERS_TO_READ.items():
+            assert set(written[section]) == set(numbers), (
+                f"compare_versions writes {sorted(written[section])} under {section!r}, "
+                f"but the reader expects {sorted(numbers)}"
             )
         assert set(written["uprns_missing_clusters"]["new"]) == set(
-            summarise_comparisons.MISSING_CLUSTERS_KEYS
+            summarise_comparisons.MISSING_CLUSTERS_NUMBERS_TO_READ
         ), "The missing-cluster keys written and read should be the same"
         tech_fields = {
             field.name
