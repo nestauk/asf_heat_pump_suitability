@@ -54,9 +54,9 @@ STATUSES = ["compared", "comparison missing", "stage failed"]
 # Up to this many LAs, the output file name lists every LA slug.
 MAX_LAS_IN_FILE_NAME = 3
 
-# JSON keys that each hold a small dict of numbers. Each number becomes one
-# column of the summary table, with the type given here.
-COLUMNS_BY_JSON_KEY = {
+# The numbers to read from each section of a comparison JSON, with their
+# type. Each number becomes one column of the summary table.
+JSON_NUMBERS_TO_READ = {
     "counts": {
         "rows_old": pl.Int64,
         "rows_new": pl.Int64,
@@ -89,7 +89,7 @@ COLUMNS_BY_JSON_KEY = {
 # key holds one dict for the old release and one for the new release, e.g.
 # {"old": {"uprns_missing": 292, ...}, "new": {"uprns_missing": 292, ...}}.
 # So each key becomes two columns, e.g. uprns_missing_old and uprns_missing_new.
-MISSING_CLUSTERS_KEYS = {
+MISSING_CLUSTERS_NUMBERS_TO_READ = {
     "uprns_in": pl.Int64,
     "uprns_in_clusters": pl.Int64,
     "uprns_missing": pl.Int64,
@@ -106,14 +106,14 @@ SUMMARY_SCHEMA = {
     "release_date_new": pl.String,
     "trigger": pl.String,
     **{
-        sub_key: dtype
-        for sub_keys in COLUMNS_BY_JSON_KEY.values()
-        for sub_key, dtype in sub_keys.items()
+        number: dtype
+        for numbers in JSON_NUMBERS_TO_READ.values()
+        for number, dtype in numbers.items()
     },
     **{
         f"{key}_{version}": dtype
         for version in ("old", "new")
-        for key, dtype in MISSING_CLUSTERS_KEYS.items()
+        for key, dtype in MISSING_CLUSTERS_NUMBERS_TO_READ.items()
     },
     "tech_counts": pl.List(
         pl.Struct(
@@ -196,14 +196,17 @@ def generate_dict_summary_row(summary: dict) -> dict:
         "tech_counts": summary.get("tech_counts"),
         "tolerance_warnings": summary["tolerance_warnings"],
     }
-    for key, sub_keys in COLUMNS_BY_JSON_KEY.items():
-        values = summary.get(key) or {}
-        row.update({sub_key: values.get(sub_key) for sub_key in sub_keys})
+    for section, numbers in JSON_NUMBERS_TO_READ.items():
+        values = summary.get(section) or {}
+        row.update({number: values.get(number) for number in numbers})
     missing_clusters = summary.get("uprns_missing_clusters") or {}
     for version in ("old", "new"):
         values = missing_clusters.get(version) or {}
         row.update(
-            {f"{key}_{version}": values.get(key) for key in MISSING_CLUSTERS_KEYS}
+            {
+                f"{key}_{version}": values.get(key)
+                for key in MISSING_CLUSTERS_NUMBERS_TO_READ
+            }
         )
     return row
 
