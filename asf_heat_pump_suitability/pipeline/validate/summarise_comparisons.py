@@ -385,9 +385,11 @@ def generate_str_summary_markdown(
         "",
         "## JSON files not used",
         "",
-        "An LA and stage with more than one JSON uses the one written last.",
+        "A stage has more than one JSON when the release was compared with more",
+        "than one older release. The summary uses the JSON written last, and",
+        "lists the others here.",
         "",
-        *(unused_paths or ["None."]),
+        *(unused_paths or ["None: each LA and stage has one JSON or none."]),
     ]
     return "\n".join(lines) + "\n"
 
