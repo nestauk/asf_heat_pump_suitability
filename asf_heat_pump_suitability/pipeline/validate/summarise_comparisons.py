@@ -221,7 +221,7 @@ def generate_list_dict_la_rows(
         local_authority (str): LA slug used in output paths
         release_date (str): release date, YYYYMMDD
         comparison_files (list[dict]): the LA's JSON files, as from
-            `load_list_dict_comparison_files`, with keys path, last_modified
+            `load_list_dict_comparison_files`, with keys: path, last_modified
             and summary
 
     Returns:
