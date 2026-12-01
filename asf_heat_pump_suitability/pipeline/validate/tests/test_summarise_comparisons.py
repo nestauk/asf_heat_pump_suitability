@@ -10,7 +10,6 @@ pytest asf_heat_pump_suitability/pipeline/validate/tests/test_summarise_comparis
 """
 
 import copy
-import itertools
 import json
 from datetime import datetime, timezone
 from pathlib import Path
@@ -165,8 +164,12 @@ class TestGenerateListDictLaSummaryRows:
         assert len(df_summary) == 2 * len(
             stages
         ), "There should be 2 LAs x 5 stages rows"
-        assert set(statuses) == set(
-            itertools.product(["east_lothian", "midlothian"], stages)
+        # Every (LA, stage) pair, e.g. ("east_lothian", "uprns").
+        expected_rows = {
+            (la, stage) for la in ("east_lothian", "midlothian") for stage in stages
+        }
+        assert (
+            set(statuses) == expected_rows
         ), "There should be one row for each LA and stage"
         assert all(
             statuses[("east_lothian", stage)] == "compared" for stage in stages
