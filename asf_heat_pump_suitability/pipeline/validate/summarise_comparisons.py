@@ -423,7 +423,7 @@ def parse_arguments() -> argparse.Namespace:
     parser.add_argument(
         "--save",
         action="store_true",
-        help="Also upload both files to the release's summary folder on S3.",
+        help="Also upload the parquet and markdown files to the release's summary folder on S3.",
     )
     return parser.parse_args()
 
