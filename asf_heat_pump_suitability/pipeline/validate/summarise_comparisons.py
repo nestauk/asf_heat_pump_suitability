@@ -485,8 +485,8 @@ if __name__ == "__main__":
             .split("/", 1)
         )
         for path in [parquet_path, markdown_path]:
-            # upload_file_to_s3 needs a subfolder, and puts it between key_dir and
-            # the file name. With subfolder="", the file goes directly into key_dir.
+            # The files go straight into the summary folder, with no subfolder.
+            # upload_file_to_s3 requires a subfolder, so we pass an empty one.
             save_utils.upload_file_to_s3(
                 local_file_path=str(path),
                 s3_bucket=bucket,
