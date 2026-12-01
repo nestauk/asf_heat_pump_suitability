@@ -394,31 +394,6 @@ def generate_str_summary_markdown(
     return "\n".join(lines) + "\n"
 
 
-def upload_summary_files_to_s3(file_paths: list[Path], release_date: str) -> None:
-    """
-    Upload the summary files to the release's folder in `SUMMARY_DIR`.
-
-    Args:
-        file_paths (list[Path]): local parquet and markdown files
-        release_date (str): release date, YYYYMMDD
-    """
-    bucket, key_dir = (
-        SUMMARY_DIR.format(release_date=release_date)
-        .removeprefix("s3://")
-        .split("/", 1)
-    )
-    for path in file_paths:
-        # upload_file_to_s3 needs a subfolder, and puts it between key_dir and
-        # the file name. With subfolder="", the file goes directly into key_dir.
-        save_utils.upload_file_to_s3(
-            local_file_path=str(path),
-            s3_bucket=bucket,
-            s3_key_dir=key_dir,
-            filename=path.name,
-            subfolder="",
-        )
-
-
 def parse_arguments() -> argparse.Namespace:
     """
     Parse CLI arguments.
@@ -499,9 +474,21 @@ if __name__ == "__main__":
     )
     logging.info("Summary written to %s and %s", parquet_path, markdown_path)
     if args.save:
-        upload_summary_files_to_s3(
-            file_paths=[parquet_path, markdown_path], release_date=release_date
+        bucket, key_dir = (
+            SUMMARY_DIR.format(release_date=release_date)
+            .removeprefix("s3://")
+            .split("/", 1)
         )
+        for path in [parquet_path, markdown_path]:
+            # upload_file_to_s3 needs a subfolder, and puts it between key_dir and
+            # the file name. With subfolder="", the file goes directly into key_dir.
+            save_utils.upload_file_to_s3(
+                local_file_path=str(path),
+                s3_bucket=bucket,
+                s3_key_dir=key_dir,
+                filename=path.name,
+                subfolder="",
+            )
     for status, n_rows in (
         df_summary.group_by("status").len().sort("status").iter_rows()
     ):
