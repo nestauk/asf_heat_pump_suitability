@@ -143,12 +143,14 @@ records the design decisions and why we made them.
    `decision_tree`, 6.05%). Changed on 2026-10-22.
 
 10. **`--save` writes both files to
-    `s3://asf-local-heat-planning-tool/outputs/compare_versions/{release_date}/`.**
+    `s3://asf-local-heat-planning-tool/outputs/logs/compare_versions/{release_date}/`.**
     The path is `output.compare_versions_summary` in `base.yaml`, next to
     the per-LA `output.compare_versions` key that #534 added. Without
     `--save`, the files go to `--report_dir` only.
     _Rationale:_ one place for each release, apart from the 350 LA folders.
-    It has the same shape as `outputs/logs/pipeline_failure/{release_date}/`.
+    It sits next to `outputs/logs/pipeline_failure/{release_date}/`, as the
+    summary is a run-health log. Moved from `outputs/compare_versions/` on
+    2026-12-01 (PR #605 review).
 
 11. **The file names say which LAs the summary covers.** The files are
     `comparison_summary_{scope}.parquet` and `.md`. The first rule that
@@ -285,9 +287,10 @@ https://github.com/nestauk/asf_heat_pump_suitability/issues/531:
       least the floor number of rows
 - [x] A subset run writes files named for its LAs and does not overwrite
       the GB summary of the same release
-- [x] With `--save` the parquet and markdown are in
-      `outputs/compare_versions/{release_date}/` (done 2026-10-23 for the 3
-      sample LAs with comparisons)
+- [ ] With `--save` the parquet and markdown are in
+      `outputs/logs/compare_versions/{release_date}/` (done 2026-10-23 for
+      the 3 sample LAs at the old path `outputs/compare_versions/`; run
+      again after the path change)
 - [x] A run over the sample LAs gives the expected rows (2026-10-23: 15
       compared, Bradford comparison missing, Camden stage failed)
 

@@ -14,7 +14,7 @@ for the given LAs and gives one row for each LA and stage, with a status:
 Rows are sorted by status, then LA, then stage. The script writes a parquet
 table and a markdown summary, named for the LAs they cover:
 `comparison_summary_{scope}.parquet` and `.md`. Pass --save to also upload
-both to `outputs/compare_versions/{release_date}/` on S3.
+both to `outputs/logs/compare_versions/{release_date}/` on S3.
 
 Run it by hand after the Orbit jobs of a release finish.
 
