@@ -38,16 +38,12 @@ import polars as pl
 import s3fs
 
 from asf_heat_pump_suitability import PROJECT_DIR, config
-from asf_heat_pump_suitability.pipeline.transform.local_authority import (
-    load_list_la_names,
-    make_str_slug,
-    resolve_list_la_names,
-)
+from asf_heat_pump_suitability.pipeline.transform import local_authority
+from asf_heat_pump_suitability.pipeline.validate import compare_versions
 from asf_heat_pump_suitability.pipeline.validate.compare_versions import (
     COMPARISONS_DIR,
     SUMMARY_SCHEMA_VERSION,
     STAGE_OUTPUT_DATASETS,
-    get_str_stage_output_path,
 )
 from asf_heat_pump_suitability.utils import save_utils
 
@@ -192,7 +188,7 @@ def get_bool_stage_output_exists(
         bool: True when the stage output exists
     """
     try:
-        get_str_stage_output_path(
+        compare_versions.get_str_stage_output_path(
             stage=stage,
             local_authority=local_authority,
             release_date=release_date,
@@ -472,21 +468,25 @@ if __name__ == "__main__":
     release_date = save_utils.get_str_release_date(args.release_date)
     # Stops on a name that is not an LA, so a typo is not reported as
     # "stage failed". It gives None for GB, in upper or lower case.
-    resolved_la_names = resolve_list_la_names(la_names=args.local_authorities)
+    resolved_la_names = local_authority.resolve_list_la_names(
+        la_names=args.local_authorities
+    )
     is_gb = resolved_la_names is None
     # The same GB list as orbit_pipeline.py, so a summary expects the LAs a GB
     # run starts.
-    la_names = load_list_la_names(nation="GB") if is_gb else resolved_la_names
-    la_slugs = sorted({make_str_slug(name) for name in la_names})
+    la_names = (
+        local_authority.load_list_la_names(nation="GB") if is_gb else resolved_la_names
+    )
+    la_slugs = sorted({local_authority.make_str_slug(name) for name in la_names})
 
     rows = []
-    for local_authority in la_slugs:
-        logging.info("Reading comparisons for %s", local_authority)
+    for la_slug in la_slugs:
+        logging.info("Reading comparisons for %s", la_slug)
         rows += generate_list_dict_la_rows(
-            local_authority=local_authority,
+            local_authority=la_slug,
             release_date=release_date,
             comparison_files=load_list_dict_comparison_files(
-                local_authority=local_authority, release_date=release_date
+                local_authority=la_slug, release_date=release_date
             ),
         )
     df_summary = generate_df_comparison_summary(rows=rows)
