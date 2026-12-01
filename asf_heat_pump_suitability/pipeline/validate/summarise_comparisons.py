@@ -136,7 +136,7 @@ def load_list_dict_comparison_files(
     local_authority: str, release_date: str
 ) -> list[dict]:
     """
-    Load all comparison JSON files of one LA and release from S3.
+    Load all comparison JSON files for one LA release from S3.
 
     Args:
         local_authority (str): LA slug used in output paths (e.g. east_lothian)
