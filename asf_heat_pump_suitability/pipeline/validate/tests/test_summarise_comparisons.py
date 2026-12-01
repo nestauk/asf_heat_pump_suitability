@@ -93,10 +93,16 @@ def df_summary(mocker):
             minute=5,
         )
     )
+
+    def _get_str_stage_output_path(stage, local_authority, release_date, check_exists):
+        if stage != "cluster":
+            raise FileNotFoundError(stage)
+        return f"s3://bucket/{local_authority}/{stage}.geojson"
+
     mocker.patch.object(
-        summarise_comparisons,
-        "get_bool_stage_output_exists",
-        side_effect=lambda stage, local_authority, release_date: stage == "cluster",
+        compare_versions,
+        "get_str_stage_output_path",
+        side_effect=_get_str_stage_output_path,
     )
     rows = []
     for local_authority, files in [
@@ -293,7 +299,7 @@ def test_reader_keys_match_what_compare_versions_writes():
 def test_summary_stops_on_a_json_of_another_schema_version(mocker):
     """A JSON with a layout the reader does not know stops the run."""
     mocker.patch.object(
-        summarise_comparisons, "get_bool_stage_output_exists", return_value=False
+        compare_versions, "get_str_stage_output_path", side_effect=FileNotFoundError
     )
     summary = _load_fixture("uprns_east_lothian_20261013_vs_20261014.json")
     summary["schema_version"] = 3

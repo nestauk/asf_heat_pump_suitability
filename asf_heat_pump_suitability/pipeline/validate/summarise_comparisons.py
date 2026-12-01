@@ -174,32 +174,6 @@ def load_list_dict_comparison_files(
     return files
 
 
-def get_bool_stage_output_exists(
-    stage: str, local_authority: str, release_date: str
-) -> bool:
-    """
-    Check if a stage wrote its output for one LA and release on S3.
-
-    Args:
-        stage (str): pipeline stage, a key of `STAGE_OUTPUT_DATASETS`
-        local_authority (str): LA slug used in output paths
-        release_date (str): release date, YYYYMMDD
-
-    Returns:
-        bool: True when the stage output exists
-    """
-    try:
-        compare_versions.get_str_stage_output_path(
-            stage=stage,
-            local_authority=local_authority,
-            release_date=release_date,
-            check_exists=True,
-        )
-    except FileNotFoundError:
-        return False
-    return True
-
-
 def generate_dict_summary_row(summary: dict) -> dict:
     """
     Turn one comparison JSON into one row of the summary table.
@@ -286,12 +260,19 @@ def generate_list_dict_la_rows(
             row["status"] = "compared"
             row["json_path"] = newest["path"]
             row.update(generate_dict_summary_row(summary=newest["summary"]))
-        elif get_bool_stage_output_exists(
-            stage=stage, local_authority=local_authority, release_date=release_date
-        ):
-            row["status"] = "comparison missing"
         else:
-            row["status"] = "stage failed"
+            # With check_exists, the path function raises when the stage has
+            # no output for the release.
+            try:
+                compare_versions.get_str_stage_output_path(
+                    stage=stage,
+                    local_authority=local_authority,
+                    release_date=release_date,
+                    check_exists=True,
+                )
+                row["status"] = "comparison missing"
+            except FileNotFoundError:
+                row["status"] = "stage failed"
         rows.append(row)
     return rows
 
