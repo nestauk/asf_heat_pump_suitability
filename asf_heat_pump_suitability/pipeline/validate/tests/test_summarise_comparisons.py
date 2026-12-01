@@ -149,12 +149,12 @@ def _get_dict_summary_row(df: pl.DataFrame, local_authority: str, stage: str) ->
 
 def test_summary_has_one_row_per_expected_la_and_stage_with_its_status(df_summary):
     """Each LA gets every stage, and a missing JSON is labelled by its output."""
-    statuses = dict(
-        zip(
-            zip(df_summary["local_authority"], df_summary["stage"]),
-            df_summary["status"],
-        )
-    )
+    # The status of each LA and stage, e.g. {("east_lothian", "uprns"): "compared",
+    # ("midlothian", "cluster"): "comparison missing", ...}
+    statuses = {
+        (row["local_authority"], row["stage"]): row["status"]
+        for row in df_summary.iter_rows(named=True)
+    }
     stages = list(compare_versions.STAGE_OUTPUT_DATASETS)
     assert len(df_summary) == 2 * len(stages) and set(statuses) == {
         (la, stage) for la in ("east_lothian", "midlothian") for stage in stages
