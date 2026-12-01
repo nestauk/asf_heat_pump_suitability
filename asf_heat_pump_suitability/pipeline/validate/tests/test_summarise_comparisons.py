@@ -47,7 +47,8 @@ def _generate_dict_s3_comparison_file(path: str, summary: dict, minute: int) -> 
     Args:
         path (str): S3 path of the JSON file
         summary (dict): the comparison summary
-        minute (int): minute of the S3 write time, to order duplicates
+        minute (int): minute of the S3 write time. A higher minute makes the
+            file newer, so a test can set which of two JSONs is newest
 
     Returns:
         dict: keys path, last_modified and summary
@@ -64,9 +65,13 @@ def df_summary(mocker):
     """
     Summary table for two LAs.
 
-    East Lothian has the five real JSONs, plus an older second add_features
-    JSON. Midlothian has no JSON; of its stage outputs, only the cluster
-    output exists.
+    The two LAs give every status:
+    - East Lothian has the five real JSONs, so all its stages are compared.
+      It also has a second, older add_features JSON, to test that the newest
+      JSON is used.
+    - Midlothian has no JSON. Its cluster output exists and its other stage
+      outputs do not, so it gives both "comparison missing" and "stage
+      failed".
 
     Args:
         mocker (pytest_mock.MockerFixture): mocks the S3 stage-output check
@@ -74,6 +79,7 @@ def df_summary(mocker):
     Returns:
         pl.DataFrame: the summary table, 10 rows
     """
+    # East Lothian: the five real JSONs, one for each stage, written at 09:27.
     east_lothian_files = [
         _generate_dict_s3_comparison_file(
             path=f"{EAST_LOTHIAN_DIR}/{path.name}",
@@ -82,6 +88,9 @@ def df_summary(mocker):
         )
         for path in sorted(FIXTURE_DIR.glob("*_20261013_vs_20261014.json"))
     ]
+    # A second add_features JSON, against an older release (20260907) and
+    # written earlier (09:05). It is a copy of the real JSON with a changed
+    # release_date_old, so it is added after the loop.
     add_features_old = copy.deepcopy(
         _load_fixture("add_features_east_lothian_20261013_vs_20261014.json")
     )
@@ -94,7 +103,10 @@ def df_summary(mocker):
         )
     )
 
+    # Mock the S3 check of the stage outputs: only the cluster output exists.
+    # The real function raises FileNotFoundError when an output is missing.
     def _get_str_stage_output_path(stage, local_authority, release_date, check_exists):
+        """Give a path for the cluster stage, and raise for the other stages."""
         if stage != "cluster":
             raise FileNotFoundError(stage)
         return f"s3://bucket/{local_authority}/{stage}.geojson"
@@ -104,6 +116,7 @@ def df_summary(mocker):
         "get_str_stage_output_path",
         side_effect=_get_str_stage_output_path,
     )
+    # Make the rows of both LAs, as the script does, then the summary table.
     rows = []
     for local_authority, files in [
         ("east_lothian", east_lothian_files),
