@@ -77,7 +77,7 @@ def df_summary(mocker):
     el_files = [
         _generate_dict_s3_comparison_file(
             path=f"{EL_DIR}/{path.name}",
-            summary=json.loads(path.read_text()),
+            summary=_load_fixture(path.name),
             minute=27,
         )
         for path in sorted(FIXTURE_DIR.glob("*_20261013_vs_20261014.json"))
