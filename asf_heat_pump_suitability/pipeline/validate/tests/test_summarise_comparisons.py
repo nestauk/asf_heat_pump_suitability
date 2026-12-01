@@ -10,6 +10,7 @@ pytest asf_heat_pump_suitability/pipeline/validate/tests/test_summarise_comparis
 """
 
 import copy
+import itertools
 import json
 from datetime import datetime, timezone
 from pathlib import Path
@@ -156,9 +157,10 @@ def test_summary_has_one_row_per_expected_la_and_stage_with_its_status(df_summar
         for row in df_summary.iter_rows(named=True)
     }
     stages = list(compare_versions.STAGE_OUTPUT_DATASETS)
-    assert len(df_summary) == 2 * len(stages) and set(statuses) == {
-        (la, stage) for la in ("east_lothian", "midlothian") for stage in stages
-    }, "There should be exactly one row for each LA and stage"
+    assert len(df_summary) == 2 * len(stages), "There should be 2 LAs x 5 stages rows"
+    assert set(statuses) == set(
+        itertools.product(["east_lothian", "midlothian"], stages)
+    ), "There should be one row for each LA and stage"
     assert all(
         statuses[("east_lothian", stage)] == "compared" for stage in stages
     ), "Every East Lothian stage has a JSON, so every stage is compared"
