@@ -311,8 +311,9 @@ def get_str_summary_scope(la_slugs: list[str], is_gb: bool) -> str:
         is_gb (bool): True when the summary covers the full GB list
 
     Returns:
-        str: "gb", the sorted slugs joined with "__" for up to
-            `MAX_LAS_IN_FILE_NAME` LAs, or "{n}_las_{first}_to_{last}"
+        str: "gb", or the sorted slugs joined with "__" for up to
+            `MAX_LAS_IN_FILE_NAME` LAs, or "{n}_las_{first}_to_{last}",
+            where n is the number of LAs
     """
     if is_gb:
         return "gb"
