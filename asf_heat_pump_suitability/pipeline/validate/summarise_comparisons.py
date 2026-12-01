@@ -85,9 +85,10 @@ COLUMNS_BY_JSON_KEY = {
         "area_m2_delta": pl.Float64,
     },
 }
-# The numbers in uprns_missing_clusters, with their type. The JSON gives each
-# number for the old and the new release, so each becomes two columns, e.g.
-# uprns_missing_old and uprns_missing_new.
+# The keys inside the JSON's uprns_missing_clusters key, with their type. That
+# key holds one dict for the old release and one for the new release, e.g.
+# {"old": {"uprns_missing": 292, ...}, "new": {"uprns_missing": 292, ...}}.
+# So each key becomes two columns, e.g. uprns_missing_old and uprns_missing_new.
 MISSING_CLUSTERS_KEYS = {
     "uprns_in": pl.Int64,
     "uprns_in_clusters": pl.Int64,
