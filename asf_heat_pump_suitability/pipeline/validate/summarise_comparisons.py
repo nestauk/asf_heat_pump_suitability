@@ -56,7 +56,7 @@ MAX_LAS_IN_FILE_NAME = 3
 
 # JSON keys that each hold a small dict of numbers. Each number becomes one
 # column of the summary table, with the type given here.
-FLAT_KEYS = {
+COLUMNS_BY_JSON_KEY = {
     "counts": {
         "rows_old": pl.Int64,
         "rows_new": pl.Int64,
@@ -106,7 +106,7 @@ SUMMARY_SCHEMA = {
     "trigger": pl.String,
     **{
         sub_key: dtype
-        for sub_keys in FLAT_KEYS.values()
+        for sub_keys in COLUMNS_BY_JSON_KEY.values()
         for sub_key, dtype in sub_keys.items()
     },
     **{
@@ -199,7 +199,7 @@ def get_bool_stage_output_exists(
     return True
 
 
-def generate_dict_flat_summary(summary: dict) -> dict:
+def generate_dict_summary_row(summary: dict) -> dict:
     """
     Turn one comparison JSON into one row of the summary table.
 
@@ -221,7 +221,7 @@ def generate_dict_flat_summary(summary: dict) -> dict:
         "tech_counts": summary.get("tech_counts"),
         "tolerance_warnings": summary["tolerance_warnings"],
     }
-    for key, sub_keys in FLAT_KEYS.items():
+    for key, sub_keys in COLUMNS_BY_JSON_KEY.items():
         values = summary.get(key) or {}
         row.update({sub_key: values.get(sub_key) for sub_key in sub_keys})
     missing_clusters = summary.get("uprns_missing_clusters") or {}
@@ -284,7 +284,7 @@ def generate_list_dict_la_rows(
             # when there is no older release.
             row["status"] = "compared"
             row["json_path"] = newest["path"]
-            row.update(generate_dict_flat_summary(summary=newest["summary"]))
+            row.update(generate_dict_summary_row(summary=newest["summary"]))
         elif get_bool_stage_output_exists(
             stage=stage, local_authority=local_authority, release_date=release_date
         ):

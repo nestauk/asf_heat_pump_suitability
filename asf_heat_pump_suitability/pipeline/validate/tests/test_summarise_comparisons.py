@@ -273,7 +273,7 @@ def test_reader_keys_match_what_compare_versions_writes():
                 df_uprns_new=df.select("UPRN"),
             )
         )
-    for key, sub_keys in summarise_comparisons.FLAT_KEYS.items():
+    for key, sub_keys in summarise_comparisons.COLUMNS_BY_JSON_KEY.items():
         assert set(written[key]) == set(sub_keys), (
             f"compare_versions writes {sorted(written[key])} under {key!r}, "
             f"but the reader expects {sorted(sub_keys)}"
