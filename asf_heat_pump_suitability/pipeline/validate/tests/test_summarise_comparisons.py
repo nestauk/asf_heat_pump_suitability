@@ -254,7 +254,7 @@ def test_summary_scope_names_the_las_covered(la_slugs, is_gb, expected):
 
 
 def test_summary_markdown_gives_run_health(df_summary):
-    """The markdown shows the status counts for each stage and in all."""
+    """The markdown shows the status counts for each stage, and for all stages."""
     markdown = summarise_comparisons.generate_str_summary_markdown(
         df_summary=df_summary,
         release_date=RELEASE_DATE,
