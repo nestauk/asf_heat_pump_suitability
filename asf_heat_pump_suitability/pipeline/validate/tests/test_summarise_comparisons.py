@@ -149,7 +149,7 @@ def _get_dict_summary_row(df: pl.DataFrame, local_authority: str, stage: str) ->
 
 
 def test_summary_has_one_row_per_expected_la_and_stage_with_its_status(df_summary):
-    """Each LA gets every stage, and a missing JSON is labelled by its output."""
+    """Each LA has every stage; with no comparison JSON, its output sets the status."""
     # The status of each LA and stage, e.g. {("east_lothian", "uprns"): "compared",
     # ("midlothian", "cluster"): "comparison missing", ...}
     statuses = {
@@ -163,17 +163,17 @@ def test_summary_has_one_row_per_expected_la_and_stage_with_its_status(df_summar
     ), "There should be one row for each LA and stage"
     assert all(
         statuses[("east_lothian", stage)] == "compared" for stage in stages
-    ), "Every East Lothian stage has a JSON, so every stage is compared"
+    ), "Every East Lothian stage has a comparison JSON, so every stage is compared"
     assert (
         statuses[("midlothian", "cluster")] == "comparison missing"
-    ), "No JSON but a stage output should show as comparison missing"
+    ), "No comparison JSON but a stage output should show as comparison missing"
     assert (
         statuses[("midlothian", "add_features")] == "stage failed"
-    ), "No JSON and no stage output should show as stage failed"
+    ), "No comparison JSON and no stage output should show as stage failed"
 
 
 def test_summary_flattens_the_keys_each_stage_has(df_summary):
-    """Each JSON key becomes columns; a key the stage does not have is null."""
+    """Each comparison JSON key gives columns; a key the stage lacks gives nulls."""
     row = _get_dict_summary_row(
         df=df_summary,
         local_authority="east_lothian",
@@ -202,7 +202,7 @@ def test_summary_flattens_the_keys_each_stage_has(df_summary):
 
 
 def test_summary_uses_the_newest_of_two_json_files(df_summary):
-    """A second JSON is counted and listed, and the newest one is used."""
+    """A second comparison JSON is counted and listed, and the newest one is used."""
     row = _get_dict_summary_row(
         df=df_summary, local_authority="east_lothian", stage="add_features"
     )
@@ -214,7 +214,7 @@ def test_summary_uses_the_newest_of_two_json_files(df_summary):
         2,
         "20261013",
         [f"{EAST_LOTHIAN_DIR}/add_features_east_lothian_20260907_vs_20261014.json"],
-    ), "The JSON written last should be used and the other one listed"
+    ), "The comparison JSON written last should be used and the other one listed"
 
 
 def test_summary_lists_compared_rows_first_in_pipeline_order(df_summary):
@@ -226,7 +226,7 @@ def test_summary_lists_compared_rows_first_in_pipeline_order(df_summary):
     )
     assert (
         df["status"].to_list()[:5] == ["compared"] * 5
-    ), "All compared rows should come before the rows with no JSON"
+    ), "All compared rows should come before the rows with no comparison JSON"
     assert df["stage"].to_list()[:5] == list(
         compare_versions.STAGE_OUTPUT_DATASETS
     ), "An LA's stages should be in pipeline order"
@@ -284,7 +284,7 @@ def test_reader_keys_match_what_compare_versions_writes():
     df_areas = pl.DataFrame(
         {"area_m2": [10.0, 20.0, 30.0], "layer": [compare_versions.CLUSTER_LAYER] * 3}
     )
-    # Between them, these two stages write every key of the JSON.
+    # Between them, these two stages write every key of the comparison JSON.
     written = {}
     for stage in ("decision_tree", "compute_contextual_features"):
         written.update(
@@ -320,7 +320,7 @@ def test_reader_keys_match_what_compare_versions_writes():
 
 
 def test_summary_stops_on_a_json_of_another_schema_version(mocker):
-    """A JSON with a layout the reader does not know stops the run."""
+    """A comparison JSON with a layout the reader does not know stops the run."""
     mocker.patch.object(
         compare_versions, "get_str_stage_output_path", side_effect=FileNotFoundError
     )
