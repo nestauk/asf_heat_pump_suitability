@@ -354,8 +354,10 @@ def generate_str_summary_markdown(
         f"|---|{'---|' * len(STATUSES)}",
     ]
     # One table row for each stage, then an "all" row for all stages together.
-    # Each row gives the number of LAs with each status, e.g.
-    # "| uprns | 1 | 0 | 1 |" is 1 compared, 0 comparison missing, 1 stage failed.
+    # Each row counts the LAs with each status. Each LA has one status for each
+    # stage, so a row adds up to the number of LAs. E.g. with 2 LAs:
+    # | stage | compared | comparison missing | stage failed |
+    # | uprns | 1        | 0                  | 1            |
     for stage, df_stage in [
         *((stage, df_summary.filter(pl.col("stage") == stage)) for stage in STAGES),
         ("all", df_summary),
