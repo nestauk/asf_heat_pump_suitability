@@ -234,6 +234,9 @@ def generate_list_dict_la_rows(
     """
     rows = []
     for stage in STAGES:
+        # The stage's JSON files, newest first. The file name holds both
+        # release dates, so a stage gets a second JSON only when the release
+        # is compared again with a different older release.
         stage_files = sorted(
             (file for file in comparison_files if file["summary"]["stage"] == stage),
             key=lambda file: file["last_modified"],
