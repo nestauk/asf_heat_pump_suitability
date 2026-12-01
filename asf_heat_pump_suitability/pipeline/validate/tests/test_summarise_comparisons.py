@@ -219,8 +219,9 @@ def test_summary_uses_the_newest_of_two_json_files(df_summary):
 
 def test_summary_lists_compared_rows_first_in_pipeline_order(df_summary):
     """Compared rows come first, then the rest; each LA's stages in pipeline order."""
-    # The rows in reverse order (Midlothian first, stages backwards), so the
-    # test passes only if the table is really sorted.
+    # df_summary is already sorted, so a sort of it would pass even with no
+    # sort code. Reverse it first (Midlothian first, stages backwards), so the
+    # test passes only if generate_df_comparison_summary really sorts the rows.
     df = summarise_comparisons.generate_df_comparison_summary(
         rows=df_summary.reverse().to_dicts()
     )
