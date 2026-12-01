@@ -24,7 +24,7 @@ from asf_heat_pump_suitability.pipeline.validate import (
 
 FIXTURE_DIR = Path(__file__).parent / "fixtures" / "comparisons"
 RELEASE_DATE = "20261014"
-EL_DIR = "s3://bucket/outputs/data/east_lothian/20261014/compare_versions"
+EAST_LOTHIAN_DIR = "s3://bucket/outputs/data/east_lothian/20261014/compare_versions"
 
 
 def _load_fixture(name: str) -> dict:
@@ -74,9 +74,9 @@ def df_summary(mocker):
     Returns:
         pl.DataFrame: the summary table, 10 rows
     """
-    el_files = [
+    east_lothian_files = [
         _generate_dict_s3_comparison_file(
-            path=f"{EL_DIR}/{path.name}",
+            path=f"{EAST_LOTHIAN_DIR}/{path.name}",
             summary=_load_fixture(path.name),
             minute=27,
         )
@@ -86,9 +86,9 @@ def df_summary(mocker):
         _load_fixture("add_features_east_lothian_20261013_vs_20261014.json")
     )
     add_features_old["release_date_old"] = "20260907"
-    el_files.append(
+    east_lothian_files.append(
         _generate_dict_s3_comparison_file(
-            path=f"{EL_DIR}/add_features_east_lothian_20260907_vs_20261014.json",
+            path=f"{EAST_LOTHIAN_DIR}/add_features_east_lothian_20260907_vs_20261014.json",
             summary=add_features_old,
             minute=5,
         )
@@ -106,7 +106,7 @@ def df_summary(mocker):
     )
     rows = []
     for local_authority, files in [
-        ("east_lothian", el_files),
+        ("east_lothian", east_lothian_files),
         ("midlothian", []),
     ]:
         rows += summarise_comparisons.generate_list_dict_la_summary_rows(
@@ -190,7 +190,7 @@ def test_summary_uses_the_newest_of_two_json_files(df_summary):
     ) == (
         2,
         "20261013",
-        [f"{EL_DIR}/add_features_east_lothian_20260907_vs_20261014.json"],
+        [f"{EAST_LOTHIAN_DIR}/add_features_east_lothian_20260907_vs_20261014.json"],
     ), "The JSON written last should be used and the other one listed"
 
 
@@ -309,7 +309,7 @@ def test_summary_stops_on_a_json_of_another_schema_version(mocker):
             release_date=RELEASE_DATE,
             comparison_files=[
                 _generate_dict_s3_comparison_file(
-                    path=f"{EL_DIR}/uprns.json", summary=summary, minute=1
+                    path=f"{EAST_LOTHIAN_DIR}/uprns.json", summary=summary, minute=1
                 )
             ],
         )
