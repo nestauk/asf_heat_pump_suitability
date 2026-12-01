@@ -40,7 +40,7 @@ def _load_fixture(name: str) -> dict:
     return json.loads((FIXTURE_DIR / name).read_text())
 
 
-def _comparison_file(path: str, summary: dict, minute: int) -> dict:
+def _generate_dict_s3_comparison_file(path: str, summary: dict, minute: int) -> dict:
     """
     Wrap a summary as `load_list_dict_comparison_files` returns it.
 
@@ -75,7 +75,7 @@ def df_summary(mocker):
         pl.DataFrame: the summary table, 10 rows
     """
     el_files = [
-        _comparison_file(
+        _generate_dict_s3_comparison_file(
             path=f"{EL_DIR}/{path.name}",
             summary=json.loads(path.read_text()),
             minute=27,
@@ -87,7 +87,7 @@ def df_summary(mocker):
     )
     add_features_old["release_date_old"] = "20260907"
     el_files.append(
-        _comparison_file(
+        _generate_dict_s3_comparison_file(
             path=f"{EL_DIR}/add_features_east_lothian_20260907_vs_20261014.json",
             summary=add_features_old,
             minute=5,
@@ -308,6 +308,8 @@ def test_summary_stops_on_a_json_of_another_schema_version(mocker):
             local_authority="east_lothian",
             release_date=RELEASE_DATE,
             comparison_files=[
-                _comparison_file(path=f"{EL_DIR}/uprns.json", summary=summary, minute=1)
+                _generate_dict_s3_comparison_file(
+                    path=f"{EL_DIR}/uprns.json", summary=summary, minute=1
+                )
             ],
         )
