@@ -258,8 +258,8 @@ def generate_list_dict_la_rows(
                     f"{newest['summary']['schema_version']}, but this script reads "
                     f"version {SUMMARY_SCHEMA_VERSION} only."
                 )
-            # Every JSON is a real comparison: compare_versions writes none
-            # when there is no older release.
+            # A JSON exists, so the stage is compared. compare_versions writes
+            # no JSON when there is no older release to compare with.
             row["status"] = "compared"
             row["json_path"] = newest["path"]
             row.update(generate_dict_summary_row(summary=newest["summary"]))
