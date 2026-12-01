@@ -109,7 +109,7 @@ def df_summary(mocker):
         ("east_lothian", el_files),
         ("midlothian", []),
     ]:
-        rows += summarise_comparisons.generate_list_dict_la_rows(
+        rows += summarise_comparisons.generate_list_dict_la_summary_rows(
             local_authority=local_authority,
             release_date=RELEASE_DATE,
             comparison_files=files,
@@ -304,7 +304,7 @@ def test_summary_stops_on_a_json_of_another_schema_version(mocker):
     summary = _load_fixture("uprns_east_lothian_20261013_vs_20261014.json")
     summary["schema_version"] = 3
     with pytest.raises(ValueError, match="schema_version 3"):
-        summarise_comparisons.generate_list_dict_la_rows(
+        summarise_comparisons.generate_list_dict_la_summary_rows(
             local_authority="east_lothian",
             release_date=RELEASE_DATE,
             comparison_files=[

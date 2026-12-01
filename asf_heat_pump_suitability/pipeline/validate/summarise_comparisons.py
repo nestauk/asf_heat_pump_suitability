@@ -208,7 +208,7 @@ def generate_dict_summary_row(summary: dict) -> dict:
     return row
 
 
-def generate_list_dict_la_rows(
+def generate_list_dict_la_summary_rows(
     local_authority: str, release_date: str, comparison_files: list[dict]
 ) -> list[dict]:
     """
@@ -287,7 +287,7 @@ def generate_df_comparison_summary(rows: list[dict]) -> pl.DataFrame:
     Compared rows come first. Rows with no JSON come after them.
 
     Args:
-        rows (list[dict]): summary rows, as from `generate_list_dict_la_rows`
+        rows (list[dict]): summary rows, as from `generate_list_dict_la_summary_rows`
 
     Returns:
         pl.DataFrame: one row for each LA and stage, with the columns of
@@ -467,7 +467,7 @@ if __name__ == "__main__":
     rows = []
     for la_slug in la_slugs:
         logging.info("Reading comparisons for %s", la_slug)
-        rows += generate_list_dict_la_rows(
+        rows += generate_list_dict_la_summary_rows(
             local_authority=la_slug,
             release_date=release_date,
             comparison_files=load_list_dict_comparison_files(
