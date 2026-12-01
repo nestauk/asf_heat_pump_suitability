@@ -185,8 +185,8 @@ def test_summary_flattens_the_keys_each_stage_has(df_summary):
         row["uprns_missing_new"],
         row["n_added"],
     ) == (2, 5346, 292, None), (
-        "Fixed-shape keys should be flattened into columns, and uprn_churn, "
-        "which this stage has not, should give null columns"
+        "Each number in a JSON key such as cluster_counts should get its own "
+        "column. This stage has no uprn_churn key, so its columns should be null"
     )
 
     tech_counts = _get_dict_summary_row(
