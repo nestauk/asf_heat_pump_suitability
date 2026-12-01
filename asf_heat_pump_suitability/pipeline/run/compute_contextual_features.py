@@ -444,6 +444,7 @@ def create_json_contextual_features_metadata(
     clusters_with_contextual_features_gdf: gpd.GeoDataFrame,
     local_authorities: str,
     release_date: str,
+    github_version: str,
     optional_data_layers: dict = None,
 ) -> json:
     """
@@ -453,6 +454,7 @@ def create_json_contextual_features_metadata(
         clusters_with_contextual_features_gdf (gpd.GeoDataFrame): geodataframe with cluster_id, geometry and contextual features for each cluster (CRS: EPSG:4326)
         local_authorities (str): local authority or authorities for which the data was generated
         release_date (str): release date in YYYYMMDD format of the dated release directory the data belongs to
+        github_version (str): latest release of GitHub repository used to generate the data
         optional_data_layers (dict): dictionary of optional data layers with layer name as key and geodataframe as value
 
     Returns:
@@ -494,6 +496,7 @@ def create_json_contextual_features_metadata(
     metadata = {
         "Release date": release_date,
         "Local authority": local_authorities,
+        "GitHub repository version": github_version,
     }
 
     # append metadata from config base.yaml
@@ -537,11 +540,15 @@ if __name__ == "__main__":
     from asf_heat_pump_suitability.getters import load_geodata
     from asf_heat_pump_suitability.pipeline.transform import local_authority
     from asf_heat_pump_suitability import config
-    from asf_heat_pump_suitability.utils import manifest_utils, save_utils
+    from asf_heat_pump_suitability.utils import manifest_utils, save_utils, github_utils
 
     args = parse_arguments()
     local_authorities = args.local_authorities
     detail_level = args.detail
+    gh_version = github_utils.get_str_latest_release(
+        token=os.environ.get("GITHUB_RELEASE_KEY"),
+        repository="nestauk/asf_heat_pump_suitability",
+    )
 
     if args.prod and not args.save:
         warnings.warn(
@@ -716,6 +723,7 @@ if __name__ == "__main__":
         optional_data_layers=optional_data_layers,
         local_authorities=local_authorities,
         release_date=release_date,
+        github_version=gh_version,
     )
 
     if args.save:

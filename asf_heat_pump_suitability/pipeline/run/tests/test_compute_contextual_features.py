@@ -152,6 +152,7 @@ class TestCreateJsonContextualFeaturesMetadata:
             clusters_with_contextual_features_gdf=clusters_gdf,
             local_authorities="Plymouth",
             release_date="20260901",
+            github_version="v2.0.0",
             optional_data_layers={
                 "anchor_loads": anchors_gdf,
                 "ward_boundaries": wards_gdf,
