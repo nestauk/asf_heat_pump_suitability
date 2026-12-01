@@ -415,6 +415,8 @@ def _generate_str_metric_cell(row: dict, min_rel_change: float) -> str:
     labels_by_change = {}
     for change, _, label in generate_list_tuple_rel_changes(row=row):
         labels_by_change.setdefault(change, []).append(label)
+    # Sort the groups from the largest change to the smallest. The first group
+    # names the cell, and the others can be added after "also".
     (_, largest_labels), *others = sorted(labels_by_change.items(), reverse=True)
     cell = " = ".join(largest_labels)
     also = [
