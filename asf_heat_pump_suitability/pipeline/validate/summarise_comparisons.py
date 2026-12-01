@@ -14,7 +14,8 @@ for the given LAs and gives one row for each LA and stage, with a status:
 Compared rows are sorted by their largest relative change since the older
 release. The script writes a parquet table and a markdown summary, named for
 the LAs they cover: `comparison_summary_{scope}.parquet` and `.md`. Pass
---save to also upload both to `outputs/compare_versions/{release_date}/` on S3.
+--save to also upload both to
+`outputs/logs/compare_versions/{release_date}/` on S3.
 
 Run it by hand after the Orbit jobs of a release finish.
 
@@ -38,16 +39,12 @@ import polars as pl
 import s3fs
 
 from asf_heat_pump_suitability import PROJECT_DIR, config
-from asf_heat_pump_suitability.pipeline.transform.local_authority import (
-    load_list_la_names,
-    make_str_slug,
-    resolve_list_la_names,
-)
+from asf_heat_pump_suitability.pipeline.transform import local_authority
+from asf_heat_pump_suitability.pipeline.validate import compare_versions
 from asf_heat_pump_suitability.pipeline.validate.compare_versions import (
     COMPARISONS_DIR,
     SUMMARY_SCHEMA_VERSION,
     STAGE_OUTPUT_DATASETS,
-    get_str_stage_output_path,
 )
 from asf_heat_pump_suitability.utils import save_utils
 
@@ -62,7 +59,7 @@ MAX_LAS_IN_FILE_NAME = 3
 
 # JSON keys that each hold a small dict of numbers. Each number becomes one
 # column of the summary table, with the type given here.
-FLAT_KEYS = {
+COLUMNS_BY_JSON_KEY = {
     "counts": {
         "rows_old": pl.Int64,
         "rows_new": pl.Int64,
@@ -91,9 +88,10 @@ FLAT_KEYS = {
         "area_m2_delta": pl.Float64,
     },
 }
-# The numbers in uprns_missing_clusters, with their type. The JSON gives each
-# number for the old and the new release, so each becomes two columns, e.g.
-# uprns_missing_old and uprns_missing_new.
+# The keys inside the JSON's uprns_missing_clusters key, with their type. That
+# key holds one dict for the old release and one for the new release, e.g.
+# {"old": {"uprns_missing": 292, ...}, "new": {"uprns_missing": 292, ...}}.
+# So each key becomes two columns, e.g. uprns_missing_old and uprns_missing_new.
 MISSING_CLUSTERS_KEYS = {
     "uprns_in": pl.Int64,
     "uprns_in_clusters": pl.Int64,
@@ -120,7 +118,7 @@ SUMMARY_SCHEMA = {
     "trigger": pl.String,
     **{
         sub_key: dtype
-        for sub_keys in FLAT_KEYS.values()
+        for sub_keys in COLUMNS_BY_JSON_KEY.values()
         for sub_key, dtype in sub_keys.items()
     },
     **{
@@ -149,7 +147,7 @@ def load_list_dict_comparison_files(
     local_authority: str, release_date: str
 ) -> list[dict]:
     """
-    Load all comparison JSON files of one LA and release from S3.
+    Load all comparison JSON files for one LA release from S3.
 
     Args:
         local_authority (str): LA slug used in output paths (e.g. east_lothian)
@@ -187,41 +185,15 @@ def load_list_dict_comparison_files(
     return files
 
 
-def get_bool_stage_output_exists(
-    stage: str, local_authority: str, release_date: str
-) -> bool:
-    """
-    Check if a stage wrote its output for one LA and release on S3.
-
-    Args:
-        stage (str): pipeline stage, a key of `STAGE_OUTPUT_DATASETS`
-        local_authority (str): LA slug used in output paths
-        release_date (str): release date, YYYYMMDD
-
-    Returns:
-        bool: True when the stage output exists
-    """
-    try:
-        get_str_stage_output_path(
-            stage=stage,
-            local_authority=local_authority,
-            release_date=release_date,
-            check_exists=True,
-        )
-    except FileNotFoundError:
-        return False
-    return True
-
-
 def generate_list_tuple_rel_changes(row: dict) -> list[tuple[float, str, str]]:
     """
-    List every relative change in one flattened summary row.
+    List every relative change in one summary row.
 
     A metric whose old value is 0 or null is not used.
 
     Args:
         row (dict): one row of the summary table, as from
-            `generate_dict_flat_summary`
+            `generate_dict_summary_row`
 
     Returns:
         list[tuple[float, str, str]]: one tuple for each metric with a value:
@@ -257,7 +229,7 @@ def generate_list_tuple_rel_changes(row: dict) -> list[tuple[float, str, str]]:
     return changes
 
 
-def generate_dict_flat_summary(summary: dict) -> dict:
+def generate_dict_summary_row(summary: dict) -> dict:
     """
     Turn one comparison JSON into one row of the summary table.
 
@@ -279,7 +251,7 @@ def generate_dict_flat_summary(summary: dict) -> dict:
         "tech_counts": summary.get("tech_counts"),
         "tolerance_warnings": summary["tolerance_warnings"],
     }
-    for key, sub_keys in FLAT_KEYS.items():
+    for key, sub_keys in COLUMNS_BY_JSON_KEY.items():
         values = summary.get(key) or {}
         row.update({sub_key: values.get(sub_key) for sub_key in sub_keys})
     missing_clusters = summary.get("uprns_missing_clusters") or {}
@@ -299,7 +271,7 @@ def generate_dict_flat_summary(summary: dict) -> dict:
     return row
 
 
-def generate_list_dict_la_rows(
+def generate_list_dict_la_summary_rows(
     local_authority: str, release_date: str, comparison_files: list[dict]
 ) -> list[dict]:
     """
@@ -312,7 +284,7 @@ def generate_list_dict_la_rows(
         local_authority (str): LA slug used in output paths
         release_date (str): release date, YYYYMMDD
         comparison_files (list[dict]): the LA's JSON files, as from
-            `load_list_dict_comparison_files`, with keys path, last_modified
+            `load_list_dict_comparison_files`, with keys: path, last_modified
             and summary
 
     Returns:
@@ -325,6 +297,9 @@ def generate_list_dict_la_rows(
     """
     rows = []
     for stage in STAGES:
+        # The stage's JSON files, newest first. The file name holds both
+        # release dates, so a stage gets a second JSON only when the release
+        # is compared again with a different older release.
         stage_files = sorted(
             (file for file in comparison_files if file["summary"]["stage"] == stage),
             key=lambda file: file["last_modified"],
@@ -346,17 +321,24 @@ def generate_list_dict_la_rows(
                     f"{newest['summary']['schema_version']}, but this script reads "
                     f"version {SUMMARY_SCHEMA_VERSION} only."
                 )
-            # Every JSON is a real comparison: compare_versions writes none
-            # when there is no older release.
+            # A JSON exists, so the stage is compared. compare_versions writes
+            # no JSON when there is no older release to compare with.
             row["status"] = "compared"
             row["json_path"] = newest["path"]
-            row.update(generate_dict_flat_summary(summary=newest["summary"]))
-        elif get_bool_stage_output_exists(
-            stage=stage, local_authority=local_authority, release_date=release_date
-        ):
-            row["status"] = "comparison missing"
+            row.update(generate_dict_summary_row(summary=newest["summary"]))
         else:
-            row["status"] = "stage failed"
+            # With check_exists, the path function raises when the stage has
+            # no output for the release.
+            try:
+                compare_versions.get_str_stage_output_path(
+                    stage=stage,
+                    local_authority=local_authority,
+                    release_date=release_date,
+                    check_exists=True,
+                )
+                row["status"] = "comparison missing"
+            except FileNotFoundError:
+                row["status"] = "stage failed"
         rows.append(row)
     return rows
 
@@ -369,7 +351,7 @@ def generate_df_comparison_summary(rows: list[dict]) -> pl.DataFrame:
     after them.
 
     Args:
-        rows (list[dict]): summary rows, as from `generate_list_dict_la_rows`
+        rows (list[dict]): summary rows, as from `generate_list_dict_la_summary_rows`
 
     Returns:
         pl.DataFrame: one row for each LA and stage, with the columns of
@@ -398,8 +380,9 @@ def get_str_summary_scope(la_slugs: list[str], is_gb: bool) -> str:
         is_gb (bool): True when the summary covers the full GB list
 
     Returns:
-        str: "gb", the sorted slugs joined with "__" for up to
-            `MAX_LAS_IN_FILE_NAME` LAs, or "{n}_las_{first}_to_{last}"
+        str: "gb", or the sorted slugs joined with "__" for up to
+            `MAX_LAS_IN_FILE_NAME` LAs, or "{n}_las_{first}_to_{last}",
+            where n is the number of LAs
     """
     if is_gb:
         return "gb"
@@ -482,6 +465,9 @@ def generate_str_summary_markdown(
         f"| stage | {' | '.join(STATUSES)} |",
         f"|---|{'---|' * len(STATUSES)}",
     ]
+    # One table row for each stage, then an "all" row for all stages together.
+    # Each row gives the number of LAs with each status, e.g.
+    # "| uprns | 1 | 0 | 1 |" is 1 compared, 0 comparison missing, 1 stage failed.
     for stage, df_stage in [
         *((stage, df_summary.filter(pl.col("stage") == stage)) for stage in STAGES),
         ("all", df_summary),
@@ -545,36 +531,13 @@ def generate_str_summary_markdown(
         "",
         "## JSON files not used",
         "",
-        "An LA and stage with more than one JSON uses the one written last.",
+        "A stage has more than one JSON when the release was compared with more",
+        "than one older release. The summary uses the JSON written last, and",
+        "lists the others here.",
         "",
-        *(unused_paths or ["None."]),
+        *(unused_paths or ["None: each LA and stage has one JSON or none."]),
     ]
     return "\n".join(lines) + "\n"
-
-
-def upload_summary_files_to_s3(file_paths: list[Path], release_date: str) -> None:
-    """
-    Upload the summary files to the release's folder in `SUMMARY_DIR`.
-
-    Args:
-        file_paths (list[Path]): local parquet and markdown files
-        release_date (str): release date, YYYYMMDD
-    """
-    bucket, key_dir = (
-        SUMMARY_DIR.format(release_date=release_date)
-        .removeprefix("s3://")
-        .split("/", 1)
-    )
-    for path in file_paths:
-        # upload_file_to_s3 builds the key as f"{s3_key_dir}{subfolder}/{filename}",
-        # so an empty subfolder puts the file straight into key_dir.
-        save_utils.upload_file_to_s3(
-            local_file_path=str(path),
-            s3_bucket=bucket,
-            s3_key_dir=key_dir,
-            filename=path.name,
-            subfolder="",
-        )
 
 
 def parse_arguments() -> argparse.Namespace:
@@ -606,7 +569,7 @@ def parse_arguments() -> argparse.Namespace:
     parser.add_argument(
         "--save",
         action="store_true",
-        help="Also upload both files to the release's summary folder on S3.",
+        help="Also upload the parquet and markdown files to the release's summary folder on S3.",
     )
     return parser.parse_args()
 
@@ -617,21 +580,25 @@ if __name__ == "__main__":
     release_date = save_utils.get_str_release_date(args.release_date)
     # Stops on a name that is not an LA, so a typo is not reported as
     # "stage failed". It gives None for GB, in upper or lower case.
-    resolved_la_names = resolve_list_la_names(la_names=args.local_authorities)
+    resolved_la_names = local_authority.resolve_list_la_names(
+        la_names=args.local_authorities
+    )
     is_gb = resolved_la_names is None
     # The same GB list as orbit_pipeline.py, so a summary expects the LAs a GB
     # run starts.
-    la_names = load_list_la_names(nation="GB") if is_gb else resolved_la_names
-    la_slugs = sorted({make_str_slug(name) for name in la_names})
+    la_names = (
+        local_authority.load_list_la_names(nation="GB") if is_gb else resolved_la_names
+    )
+    la_slugs = sorted({local_authority.make_str_slug(name) for name in la_names})
 
     rows = []
-    for local_authority in la_slugs:
-        logging.info("Reading comparisons for %s", local_authority)
-        rows += generate_list_dict_la_rows(
-            local_authority=local_authority,
+    for la_slug in la_slugs:
+        logging.info("Reading comparisons for %s", la_slug)
+        rows += generate_list_dict_la_summary_rows(
+            local_authority=la_slug,
             release_date=release_date,
             comparison_files=load_list_dict_comparison_files(
-                local_authority=local_authority, release_date=release_date
+                local_authority=la_slug, release_date=release_date
             ),
         )
     df_summary = generate_df_comparison_summary(rows=rows)
@@ -655,9 +622,21 @@ if __name__ == "__main__":
     )
     logging.info("Summary written to %s and %s", parquet_path, markdown_path)
     if args.save:
-        upload_summary_files_to_s3(
-            file_paths=[parquet_path, markdown_path], release_date=release_date
+        bucket, key_dir = (
+            SUMMARY_DIR.format(release_date=release_date)
+            .removeprefix("s3://")
+            .split("/", 1)
         )
+        for path in [parquet_path, markdown_path]:
+            # upload_file_to_s3 needs a subfolder, and puts it between key_dir and
+            # the file name. With subfolder="", the file goes directly into key_dir.
+            save_utils.upload_file_to_s3(
+                local_file_path=str(path),
+                s3_bucket=bucket,
+                s3_key_dir=key_dir,
+                filename=path.name,
+                subfolder="",
+            )
     for status, n_rows in (
         df_summary.group_by("status").len().sort("status").iter_rows()
     ):
