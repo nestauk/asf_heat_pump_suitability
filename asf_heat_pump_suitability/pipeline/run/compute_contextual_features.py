@@ -540,11 +540,15 @@ if __name__ == "__main__":
     from asf_heat_pump_suitability.getters import load_geodata
     from asf_heat_pump_suitability.pipeline.transform import local_authority
     from asf_heat_pump_suitability import config
-    from asf_heat_pump_suitability.utils import manifest_utils, save_utils
+    from asf_heat_pump_suitability.utils import manifest_utils, save_utils, github_utils
 
     args = parse_arguments()
     local_authorities = args.local_authorities
     detail_level = args.detail
+    gh_version = github_utils.get_str_latest_release(
+        token=os.environ.get("GITHUB_RELEASE_KEY"),
+        repository="nestauk/asf_heat_pump_suitability",
+    )
 
     if args.prod and not args.save:
         warnings.warn(
@@ -719,6 +723,7 @@ if __name__ == "__main__":
         optional_data_layers=optional_data_layers,
         local_authorities=local_authorities,
         release_date=release_date,
+        github_version=gh_version,
     )
 
     if args.save:
