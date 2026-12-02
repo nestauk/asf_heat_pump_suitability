@@ -441,7 +441,7 @@ class TestGenerateStrSummaryMarkdown:
         # cluster: one row is one cluster, so rows and clusters have the same
         # change. Both are named, once, together.
         assert (
-            "| rows = clusters |" in lines["cluster"]
+            "| rows, clusters (same change) |" in lines["cluster"]
         ), "Metrics with the same value should be named together, not twice"
         assert "| no change |" in lines["uprns"], "A row with no change should say so"
 

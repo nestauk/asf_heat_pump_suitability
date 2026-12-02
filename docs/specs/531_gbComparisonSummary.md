@@ -137,8 +137,11 @@ records the design decisions and why we made them.
    and at least `compare_versions.summary_n_top_changes` rows (10). Each
    listed row names its largest metric and also every other metric at or
    over the limit, for example `clusters; also rows 1.99%`. Metrics with
-   the same value are named together, for example `rows = clusters` (in
-   the `cluster` stage one row is one cluster) or `rows = uprns = removed_share` (UPRNs only removed). A row with no change says
+   the same value are named together, for example
+   `rows, clusters (same change)` (in the `cluster` stage one row is one
+   cluster) or `rows, uprns, removed_share (same change)` (UPRNs only
+   removed). Until 2026-12-02 the format was `rows = clusters`. Two readers
+   took the `=` to mean that the counts are equal, so it was changed. A row with no change says
    `no change`. Added 2026-11-11: the largest metric alone hid a second
    large change in the same row. Equal values are grouped, not dropped,
    because two different metrics can be equal by chance.

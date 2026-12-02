@@ -422,6 +422,21 @@ def get_str_summary_scope(la_slugs: list[str], is_gb: bool) -> str:
     return f"{len(slugs)}_las_{slugs[0]}_to_{slugs[-1]}"
 
 
+def _generate_str_metric_group(labels: list[str]) -> str:
+    """
+    Name the metrics of one group: the metrics with the same relative change.
+
+    Args:
+        labels (list[str]): names of the metrics in the group
+
+    Returns:
+        str: e.g. "area_m2" for one metric, or "rows, clusters (same change)"
+            for more than one
+    """
+    names = ", ".join(labels)
+    return f"{names} (same change)" if len(labels) > 1 else names
+
+
 def _generate_str_metric_field(row: dict, min_relative_change: float) -> str:
     """
     Make the "metric" field of one row in the "Top changes" table.
@@ -429,8 +444,9 @@ def _generate_str_metric_field(row: dict, min_relative_change: float) -> str:
     The field names the metric with the largest relative change. After
     "also", it names each other metric with a relative change of
     `min_relative_change` or more, so a large change is not hidden.
-    Metrics with the same relative change are joined with " = ", e.g.
-    "rows = clusters" in the cluster stage, where one row is one cluster.
+    Metrics with the same relative change are named together, e.g.
+    "rows, clusters (same change)" in the cluster stage, where one row is
+    one cluster.
 
     Args:
         row (dict): one compared row of the summary table (one LA and stage)
@@ -438,9 +454,9 @@ def _generate_str_metric_field(row: dict, min_relative_change: float) -> str:
             which a metric other than the largest is also named
 
     Returns:
-        str: e.g. "rows = clusters; also area_m2 4%" (rows and clusters have
-            the largest relative change, and area_m2 has 4%), or "no change"
-            when every relative change is 0
+        str: e.g. "rows, clusters (same change); also area_m2 4%" (rows and
+            clusters have the largest relative change, and area_m2 has 4%),
+            or "no change" when every relative change is 0
     """
     if row["max_relative_change"] == 0:
         return "no change"
@@ -454,18 +470,20 @@ def _generate_str_metric_field(row: dict, min_relative_change: float) -> str:
     # [(0.05, ["rows", "clusters"]), (0.04, ["area_m2"])].
     groups = sorted(labels_by_change.items(), reverse=True)
     # Step 3: the text starts with the metrics of the first group, e.g.
-    # "rows = clusters".
+    # "rows, clusters (same change)".
     _, largest_labels = groups[0]
-    field = " = ".join(largest_labels)
+    field = _generate_str_metric_group(labels=largest_labels)
     # Step 4: each other group at or over the limit goes after "also", with
-    # its relative change, e.g. "rows = clusters; also area_m2 4%".
+    # its relative change, e.g.
+    # "rows, clusters (same change); also area_m2 4%". A semicolon comes
+    # between these groups, because a group can have commas in it.
     also = [
-        f"{' = '.join(labels)} {change * 100:.3g}%"
+        f"{_generate_str_metric_group(labels=labels)} {change * 100:.3g}%"
         for change, labels in groups[1:]
         if change >= min_relative_change
     ]
     if also:
-        field += "; also " + ", ".join(also)
+        field += "; also " + "; ".join(also)
     return field
 
 
@@ -600,8 +618,9 @@ def generate_str_summary_markdown(
         "a count that changed, divided by an old count, e.g. UPRNs with no",
         "cluster that changed, divided by the old UPRNs. metric: the metric of",
         "that change, then each other metric at or over the limit after also.",
-        '"rows = clusters" means that rows and clusters changed by the same',
-        "amount. report: the comparison report of the LA and stage.",
+        '"rows, clusters (same change)" means that rows and clusters have the',
+        "same relative change. report: the comparison report of the LA and",
+        "stage.",
         "",
         "| LA | stage | releases | change | metric | report |",
         "|---|---|---|---|---|---|",
