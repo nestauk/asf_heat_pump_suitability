@@ -261,7 +261,7 @@ class TestGenerateDictSummaryRow:
             # change of every tech, so removed_share is the largest change.
             ("decision_tree", "uprn_churn", {"removed_share": 0.5}, "removed_share"),
             # Clusters and area do not change, but UPRNs with no cluster go
-            # from 292 to 7,040 of 58,674 (0.5% to 12%, the #519 failure).
+            # from 292 to 7,040 of 58,674 (0.5% to 12%).
             # (7,040 - 292) / 58,674 = 0.115, so uprns_missing is the largest.
             (
                 "compute_contextual_features",
