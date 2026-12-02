@@ -372,6 +372,9 @@ class TestGenerateStrSummaryMarkdown:
             f"{EAST_LOTHIAN_DIR}/decision_tree_east_lothian_20261013_vs_20261014.md"
             in markdown
         ), "The top change should link the per-LA report"
+        assert markdown.rindex("## ") == markdown.index(
+            "## Top changes"
+        ), "Top changes should be the last section, as it can be long"
 
     @pytest.mark.parametrize(
         "n_top_changes, min_relative_change, expected_rows, expect_floor_note",

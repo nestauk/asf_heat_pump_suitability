@@ -119,10 +119,13 @@ records the design decisions and why we made them.
    pinned on purpose with `--old_release_date`.
 
 9. **The output is a parquet table and a short markdown summary.** The
-   markdown has the run-health counts by status and stage, the rows that
-   are not `compared`, the top changes (with the tech line for rows where a
-   tech moved most), the tolerance warnings, the extra JSON files, and the
-   S3 path of each per-LA report it names. The top changes list **every**
+   markdown starts with a note that names the parquet file, what one row
+   is and the sort. Then it has, in this order: the run-health counts by
+   status and stage, the rows that are not `compared`, the tolerance
+   warnings, the extra JSON files, and last the top changes (with the tech
+   line for rows where a tech moved most, and the S3 path of each per-LA
+   report it names). The top changes are last because they can be long.
+   Each table has a short description. The top changes list **every**
    compared row whose `max_relative_change` is at least
    `compare_versions.summary_min_relative_change` (0.01, so 1%), with no cap,
    and at least `compare_versions.summary_n_top_changes` rows (10). Each

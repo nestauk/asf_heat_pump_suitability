@@ -546,6 +546,35 @@ def generate_str_summary_markdown(
             for row in df_missing.iter_rows(named=True)
         ]
 
+    warnings = [
+        f"- {row['local_authority']} {row['stage']}: {warning}"
+        for row in df_summary.iter_rows(named=True)
+        for warning in row["tolerance_warnings"] or []
+    ]
+    lines += [
+        "",
+        "## Tolerance warnings",
+        "",
+        "The UPRN churn warnings of each comparison: a removed or added share",
+        "of UPRNs over its tolerance for the run's trigger.",
+        "",
+        *(warnings or ["None."]),
+    ]
+
+    unused_paths = [
+        f"- {path}" for paths in df_summary["unused_json_paths"] for path in paths
+    ]
+    lines += [
+        "",
+        "## JSON files not used",
+        "",
+        "A stage has more than one JSON when the release was compared with more",
+        "than one older release. The summary uses the JSON written last, and",
+        "lists the others here.",
+        "",
+        *(unused_paths or ["None: each LA and stage has one JSON or none."]),
+    ]
+
     df_compared = df_summary.filter(pl.col("status") == "compared")
     # The rows are sorted by max_relative_change, so the rows over the limit are the
     # first n_over rows.
@@ -590,35 +619,6 @@ def generate_str_summary_markdown(
             f"{row['release_date_old']} -> {row['release_date_new']} | "
             f"{change} | {metric} | {report_path} |"
         )
-
-    warnings = [
-        f"- {row['local_authority']} {row['stage']}: {warning}"
-        for row in df_summary.iter_rows(named=True)
-        for warning in row["tolerance_warnings"] or []
-    ]
-    lines += [
-        "",
-        "## Tolerance warnings",
-        "",
-        "The UPRN churn warnings of each comparison: a removed or added share",
-        "of UPRNs over its tolerance for the run's trigger.",
-        "",
-        *(warnings or ["None."]),
-    ]
-
-    unused_paths = [
-        f"- {path}" for paths in df_summary["unused_json_paths"] for path in paths
-    ]
-    lines += [
-        "",
-        "## JSON files not used",
-        "",
-        "A stage has more than one JSON when the release was compared with more",
-        "than one older release. The summary uses the JSON written last, and",
-        "lists the others here.",
-        "",
-        *(unused_paths or ["None: each LA and stage has one JSON or none."]),
-    ]
     return "\n".join(lines) + "\n"
 
 
