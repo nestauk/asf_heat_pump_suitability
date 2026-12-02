@@ -189,7 +189,20 @@ def generate_list_tuple_rel_changes(row: dict) -> list[tuple[float, str, str]]:
     """
     List every relative change in one summary row.
 
-    A metric whose old value is 0 or null is not used.
+    Each change is a fraction, where 0.05 means 5%, so the changes of
+    different metrics can be compared:
+
+    - a count (rows, uprns, clusters, area_m2, or the UPRNs of one tech):
+      the change divided by the old count, e.g. 9,831 -> 9,833 UPRNs gives
+      2 / 9,831 = 0.0002
+    - removed_share and added_share: these are already fractions of the
+      old UPRNs, so they are used as they are, e.g. 0.01 when 1% of the old
+      UPRNs were removed
+    - missing_share, the fraction of UPRNs with no cluster: the new share
+      minus the old share, e.g. 0.005 -> 0.012 gives 0.007
+
+    A count whose old value is 0 or null is not used, because a division by
+    it has no meaning.
 
     Args:
         row (dict): one row of the summary table, as from
