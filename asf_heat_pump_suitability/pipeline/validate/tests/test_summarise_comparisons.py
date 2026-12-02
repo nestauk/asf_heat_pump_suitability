@@ -275,8 +275,12 @@ class TestGenerateDictSummaryRow:
     ):
         """A metric with old = 0 is not used; changes in shares count as changes."""
         summary = _load_fixture(name=f"{stage}_east_lothian_20261013_vs_20261014.json")
-        # The first tech_counts entry is the "(null)" tech. The missing-cluster
-        # edit is made to the new version.
+        # Find the dict in the JSON that the edit changes:
+        # - tech_counts is a list of techs. The first one is the "(null)" tech.
+        # - uprns_missing_clusters holds one dict for each release, "old" and
+        #   "new". Only "new" changes, so missing_share goes from 0.005 (old)
+        #   to 0.12 (new).
+        # - uprn_churn is one dict.
         if key == "tech_counts":
             target = summary[key][0]
         elif key == "uprns_missing_clusters":
