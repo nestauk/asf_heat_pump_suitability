@@ -276,9 +276,11 @@ def generate_dict_summary_row(summary: dict) -> dict:
                 for key in MISSING_CLUSTERS_NUMBERS_TO_READ
             }
         )
-    # max() keeps the first metric of a tie, so the order of
-    # generate_list_tuple_rel_changes sets which metric is named when changes
-    # are equal (e.g. all 0).
+    # Keep the largest change and the name of its metric. No metric is
+    # removed from the row: the other columns keep every value. When two
+    # metrics have the same largest change (e.g. all 0), max() keeps the
+    # first, so max_rel_change_metric names only that one. The markdown
+    # names all of them (see _generate_str_metric_cell).
     row["max_rel_change"], row["max_rel_change_metric"], _ = max(
         generate_list_tuple_rel_changes(row=row),
         key=lambda change: change[0],
