@@ -243,11 +243,75 @@ class TestGenerateListDictLaSummaryRows:
             )
 
 
+class TestGenerateDictSummaryRow:
+    """Tests for `generate_dict_summary_row`."""
+
+    @pytest.mark.parametrize(
+        "stage, key, edit, expected_metric",
+        [
+            # 50 new UPRNs with no tech, none before: no relative change, skipped.
+            (
+                "decision_tree",
+                "tech_counts",
+                {"n_old": 0, "n_new": 50, "n_delta": 50},
+                "tech:Individual or Networked heat pump",
+            ),
+            # The UPRN total does not change, but half the old UPRNs are
+            # replaced by new ones. A removed_share of 0.5 is larger than the
+            # change of every tech, so removed_share is the largest change.
+            ("decision_tree", "uprn_churn", {"removed_share": 0.5}, "removed_share"),
+            # Clusters and area do not change, but UPRNs with no cluster go
+            # from 292 to 7,040 of 58,674 (0.5% to 12%).
+            # (7,040 - 292) / 58,674 = 0.115, so uprns_missing is the largest.
+            (
+                "compute_contextual_features",
+                "uprns_missing_clusters",
+                {"uprns_missing": 7040},
+                "uprns_missing",
+            ),
+        ],
+    )
+    def test_max_relative_change_skips_zero_old_values_and_uses_churn_and_missing(
+        self, stage, key, edit, expected_metric
+    ):
+        """A count with old = 0 is not used; UPRN churn and missing UPRNs count."""
+        summary = _load_fixture(name=f"{stage}_east_lothian_20261013_vs_20261014.json")
+        # Find the dict in the JSON that the edit changes:
+        # - tech_counts is a list of techs. The first one is the "(null)" tech.
+        # - uprns_missing_clusters holds one dict for each release, "old" and
+        #   "new". Only "new" changes, so uprns_missing goes from 292 (old)
+        #   to 7,040 (new).
+        # - uprn_churn is one dict.
+        if key == "tech_counts":
+            target = summary[key][0]
+        elif key == "uprns_missing_clusters":
+            target = summary[key]["new"]
+        else:
+            target = summary[key]
+        target.update(edit)
+        row = summarise_comparisons.generate_dict_summary_row(summary=summary)
+        assert (
+            row["max_relative_change_metric"] == expected_metric
+        ), f"The largest change should be {expected_metric}"
+
+    def test_uprns_missing_change_is_divided_by_the_old_uprn_count(self):
+        """The change in UPRNs with no cluster is relative to the old UPRN count."""
+        summary = _load_fixture(
+            name="compute_contextual_features_east_lothian_20261013_vs_20261014.json"
+        )
+        # The old release has 292 UPRNs with no cluster, of 58,674 UPRNs.
+        summary["uprns_missing_clusters"]["new"]["uprns_missing"] = 7040
+        row = summarise_comparisons.generate_dict_summary_row(summary=summary)
+        assert row["max_relative_change"] == pytest.approx(
+            (7040 - 292) / 58674
+        ), "The change should be |missing new - missing old| / old UPRN count"
+
+
 class TestGenerateDfComparisonSummary:
     """Tests for `generate_df_comparison_summary`."""
 
-    def test_summary_lists_compared_rows_first_in_pipeline_order(self, df_summary):
-        """Compared rows first, then the rest; stages of each LA in pipeline order."""
+    def test_summary_is_sorted_by_largest_relative_change(self, df_summary):
+        """Compared rows come first, largest change first; the rest come after."""
         # df_summary is already sorted, so a sort of it would pass even with no
         # sort code. Reverse it first (Midlothian first, stages backwards), so the
         # test passes only if generate_df_comparison_summary really sorts the rows.
@@ -257,9 +321,18 @@ class TestGenerateDfComparisonSummary:
         assert (
             df["status"].to_list()[:5] == ["compared"] * 5
         ), "All compared rows should come before the rows with no comparison JSON"
-        assert df["stage"].to_list()[:5] == list(
-            compare_versions.STAGE_OUTPUT_DATASETS
-        ), "An LA's stages should be in pipeline order"
+        changes = df["max_relative_change"].to_list()[:5]
+        assert changes == sorted(
+            changes, reverse=True
+        ), "Compared rows should be sorted by max_relative_change, largest first"
+        top = df.row(0, named=True)
+        assert (top["stage"], top["max_relative_change_metric"]) == (
+            "decision_tree",
+            "tech:Individual or Networked heat pump",
+        ), "East Lothian's top change is 2 of 9,831 UPRNs moving tech"
+        assert top["max_relative_change"] == pytest.approx(
+            2 / 9831
+        ), "max_relative_change should be |n_delta| / n_old of that tech"
 
 
 class TestGetStrSummaryScope:
@@ -288,20 +361,119 @@ class TestGetStrSummaryScope:
 class TestGenerateStrSummaryMarkdown:
     """Tests for `generate_str_summary_markdown`."""
 
-    def test_summary_markdown_gives_run_health(self, df_summary):
-        """The markdown shows the status counts for each stage, and for all stages."""
+    def test_summary_markdown_gives_run_health_and_top_changes(self, df_summary):
+        """The markdown shows the status counts and the top changes."""
         markdown = summarise_comparisons.generate_str_summary_markdown(
             df_summary=df_summary,
             release_date=RELEASE_DATE,
             la_slugs=["east_lothian", "midlothian"],
+            n_top_changes=3,
+            min_relative_change=0.5,
         )
         expected_lines = [
-            # Run-health table: stage, compared, comparison missing, stage failed
+            "| stage | n LAs compared | n LAs comparison missing | n LAs stage failed |",
             "| uprns | 1 | 0 | 1 |",
             "| all | 5 | 1 | 4 |",
         ]
         for line in expected_lines:
             assert line in markdown, f"The markdown should contain the line {line!r}"
+        assert (
+            "| 0.0203% | tech:Individual or Networked heat pump (9,831 -> 9,833)"
+            in markdown
+        ), "The top change should show its size to 3 significant figures and the tech counts"
+        assert (
+            f"{EAST_LOTHIAN_DIR}/decision_tree_east_lothian_20261013_vs_20261014.md"
+            in markdown
+        ), "The top change should link the per-LA report"
+        assert markdown.rindex("## ") == markdown.index(
+            "## Top changes"
+        ), "Top changes should be the last section, as it can be long"
+
+    @pytest.mark.parametrize(
+        "n_top_changes, min_relative_change, expected_rows, expect_floor_note",
+        [
+            # East Lothian's changes: 0.0203%, 0.0186%, 0.0092%, 0, 0.
+            # Two rows reach 0.01%, so both are listed although the floor is 1.
+            (1, 0.0001, 2, False),
+            # No row reaches 50%, so the floor of 3 rows still applies.
+            (3, 0.5, 3, True),
+        ],
+    )
+    def test_top_changes_list_every_row_over_the_limit_and_at_least_n(
+        self,
+        df_summary,
+        n_top_changes,
+        min_relative_change,
+        expected_rows,
+        expect_floor_note,
+    ):
+        """Top changes have no cap above the limit, and a floor of rows below it."""
+        markdown = summarise_comparisons.generate_str_summary_markdown(
+            df_summary=df_summary,
+            release_date=RELEASE_DATE,
+            la_slugs=["east_lothian", "midlothian"],
+            n_top_changes=n_top_changes,
+            min_relative_change=min_relative_change,
+        )
+        assert markdown.count("| east_lothian | ") == expected_rows, (
+            f"Expected {expected_rows} top-change rows: every row at or over "
+            f"{min_relative_change:.2%}, and at least {n_top_changes}"
+        )
+        assert (
+            "next largest relative changes are also listed" in markdown
+        ) == expect_floor_note, (
+            "The floor note should show only when fewer rows than "
+            "n_top_changes reach the limit"
+        )
+
+    def test_top_change_names_every_metric_over_the_limit(self, df_summary):
+        """A top-change row names every metric over the limit; equal ones together."""
+        markdown = summarise_comparisons.generate_str_summary_markdown(
+            df_summary=df_summary,
+            release_date=RELEASE_DATE,
+            la_slugs=["east_lothian", "midlothian"],
+            n_top_changes=5,
+            min_relative_change=0.00005,
+        )
+        # The top-change line of each stage, e.g. "| east_lothian | uprns | ...".
+        lines = {
+            stage: next(
+                line
+                for line in markdown.splitlines()
+                if line.startswith(f"| east_lothian | {stage} |")
+            )
+            for stage in ("decision_tree", "cluster", "uprns")
+        }
+        # decision_tree: 2 of 9,831 UPRNs (0.0203%) and 2 of 34,992 (0.00572%)
+        # changed tech, and both reach the 0.005% limit.
+        assert (
+            "tech:Individual or Networked heat pump (9,831 -> 9,833); also "
+            "tech:Individual solution (34,992 -> 34,990) 0.00572%"
+        ) in lines["decision_tree"], "The second tech over the limit should be listed"
+        # cluster: one row is one cluster, so rows and clusters have the same
+        # change. Both are named, once, together.
+        assert (
+            "| rows, clusters (same change) |" in lines["cluster"]
+        ), "Metrics with the same value should be named together, not twice"
+        assert "| no change |" in lines["uprns"], "A row with no change should say so"
+
+    def test_top_change_separates_the_also_groups_with_semicolons(self):
+        """Each group after "also" is apart from the next, as a group can have commas."""
+        summary = _load_fixture(
+            name="decision_tree_east_lothian_20261013_vs_20261014.json"
+        )
+        # A third tech changes: Networked heat pump, 7,869 -> 7,870 (0.0127%).
+        # So two groups come after "also".
+        summary["tech_counts"][4].update({"n_new": 7870, "n_delta": 1})
+        row = summarise_comparisons.generate_dict_summary_row(summary=summary)
+        field = summarise_comparisons._generate_str_metric_field(
+            row=row, min_relative_change=0.00005
+        )
+        assert field == (
+            "tech:Individual or Networked heat pump (9,831 -> 9,833); also "
+            "tech:Networked heat pump (7,869 -> 7,870) 0.0127%; "
+            "tech:Individual solution (34,992 -> 34,990) 0.00572%"
+        ), "The groups after also should be in order of change, with ; between them"
 
 
 class TestJsonNumbersToRead:
