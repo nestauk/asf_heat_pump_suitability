@@ -12,7 +12,7 @@ for the given LAs and gives one row for each LA and stage, with a status:
 - stage failed: no JSON and no stage output for the release
 
 Compared rows are sorted by their largest relative change since the older
-release. The script writes a parquet table and a markdown summary, named for
+release: a count that changed, divided by an old count. The script writes a parquet table and a markdown summary, named for
 the LAs they cover: `comparison_summary_{scope}.parquet` and `.md`. Pass
 --save to also upload both to
 `outputs/logs/compare_versions/{release_date}/` on S3.
@@ -98,10 +98,15 @@ MISSING_CLUSTERS_NUMBERS_TO_READ = {
     "uprns_missing": pl.Int64,
     "missing_share": pl.Float64,
 }
-# Metrics whose change is taken relative to the old value, from the
-# {metric}_old and {metric}_delta columns.
+# A relative change is a count that changed, divided by an old count, e.g.
+# 0.05 = 5%. It makes LAs of different sizes comparable. Every metric in
+# max_relative_change is a relative change (see
+# generate_list_tuple_relative_changes).
+# For these metrics: |{metric}_delta| / {metric}_old.
 RELATIVE_CHANGE_METRICS = ["rows", "uprns", "clusters", "area_m2"]
-SHARE_METRICS = ["removed_share", "added_share"]
+# UPRNs removed or added, divided by the old UPRN count. compare_versions
+# gives them in this form, so they are used as they are.
+UPRN_CHURN_METRICS = ["removed_share", "added_share"]
 TECH_METRIC_PREFIX = "tech:"
 
 # The columns of the summary table. They are fixed, so a run with only
@@ -189,20 +194,21 @@ def generate_list_tuple_relative_changes(row: dict) -> list[tuple[float, str, st
     """
     List every relative change in one summary row.
 
-    Each change is a fraction, where 0.05 means 5%, so the changes of
-    different metrics can be compared:
+    A relative change is a count that changed, divided by an old count,
+    e.g. 0.05 means 5%. All metrics use this one rule, so their changes can
+    be compared:
 
-    - a count (rows, uprns, clusters, area_m2, or the UPRNs of one tech):
-      the change divided by the old count, e.g. 9,831 -> 9,833 UPRNs gives
-      2 / 9,831 = 0.0002
-    - removed_share and added_share: these are already fractions of the
-      old UPRNs, so they are used as they are, e.g. 0.01 when 1% of the old
-      UPRNs were removed
-    - missing_share, the fraction of UPRNs with no cluster: the new share
-      minus the old share, e.g. 0.005 -> 0.012 gives 0.007
+    - rows, uprns, clusters, area_m2 and the UPRNs of each tech: the change
+      in the count, divided by the old count, e.g. 9,831 -> 9,833 UPRNs
+      gives 2 / 9,831 = 0.0002
+    - removed_share and added_share: the UPRNs removed or added, divided by
+      the old UPRN count. compare_versions gives them in this form, e.g.
+      0.01 when 1% of the old UPRNs were removed
+    - uprns_missing: the change in UPRNs with no cluster, divided by the
+      old UPRN count, e.g. 292 -> 7,040 of 58,674 gives 0.115
 
-    A count whose old value is 0 or null is not used, because a division by
-    it has no meaning.
+    A metric whose old count is 0 or null is not used, because a division
+    by it has no meaning.
 
     Args:
         row (dict): one row of the summary table, as from
@@ -220,7 +226,7 @@ def generate_list_tuple_relative_changes(row: dict) -> list[tuple[float, str, st
         if row[f"{metric}_old"]:
             change = abs(row[f"{metric}_delta"]) / row[f"{metric}_old"]
             changes.append((change, metric, metric))
-    for metric in SHARE_METRICS:
+    for metric in UPRN_CHURN_METRICS:
         if row[metric] is not None:
             changes.append((abs(row[metric]), metric, metric))
     # Divided by the old UPRN count, not by the old missing count: the
@@ -427,7 +433,8 @@ def _generate_str_metric_cell(row: dict, min_relative_change: float) -> str:
     larger one.
 
     The metrics are those of `generate_list_tuple_relative_changes`: rows, uprns,
-    clusters, area_m2, the UPRN shares and the UPRNs of each tech.
+    clusters, area_m2, removed_share, added_share, uprns_missing and the
+    UPRNs of each tech.
 
     Two metrics can have the same change. E.g. in the cluster stage, one row
     of the output is one cluster, so the row count and the cluster count
@@ -601,7 +608,9 @@ def generate_str_summary_markdown(
         "",
         intro,
         "",
-        "change: the largest relative change of the row. metric: the metric of",
+        "change: the largest relative change of the row. A relative change is",
+        "a count that changed, divided by an old count, e.g. UPRNs with no",
+        "cluster that changed, divided by the old UPRNs. metric: the metric of",
         "that change, then each other metric at or over the limit after also.",
         '"rows = clusters" means that rows and clusters changed by the same',
         "amount. report: the comparison report of the LA and stage.",
