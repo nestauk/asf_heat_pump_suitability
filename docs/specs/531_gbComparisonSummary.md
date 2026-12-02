@@ -88,12 +88,12 @@ records the design decisions and why we made them.
    would change the schema when a label changes. A new JSON key (for
    example from #535) adds columns, not a new layout.
 
-6. **Rows are sorted by `max_rel_change`.** It is the largest absolute
+6. **Rows are sorted by `max_relative_change`.** It is the largest absolute
    value of `|delta| / old` for rows, UPRNs, clusters and area, the churn
    `removed_share` and `added_share`, the change in the share of UPRNs with
    no cluster (`|missing_share_new - missing_share_old|`, metric
    `missing_share`), and `|n_delta| / n_old` for each tech.
-   `max_rel_change_metric` names the metric, for example
+   `max_relative_change_metric` names the metric, for example
    `tech:Networked heat pump`. A value with `old` = 0 is not used. Rows with
    no JSON come after all compared rows.
    _Rationale:_ a relative change makes LAs of different sizes comparable.
@@ -123,8 +123,8 @@ records the design decisions and why we made them.
    are not `compared`, the top changes (with the tech line for rows where a
    tech moved most), the tolerance warnings, the extra JSON files, and the
    S3 path of each per-LA report it names. The top changes list **every**
-   compared row whose `max_rel_change` is at least
-   `compare_versions.summary_min_rel_change` (0.01, so 1%), with no cap,
+   compared row whose `max_relative_change` is at least
+   `compare_versions.summary_min_relative_change` (0.01, so 1%), with no cap,
    and at least `compare_versions.summary_n_top_changes` rows (10). Each
    listed row names its largest metric and also every other metric at or
    over the limit, for example `clusters; also rows 1.99%`. Metrics with
@@ -180,7 +180,7 @@ issue. Each PR has its own tests.
   then stage.
 - **PR B, rank the changes** (PR #539, branch `531_gbComparisonSummary`,
   stacked on A). It answers "which LAs changed most?": decisions 6 and 7,
-  the `max_rel_change` columns, and the "Top changes" part of decision 9 with
+  the `max_relative_change` columns, and the "Top changes" part of decision 9 with
   its two config settings.
 
 #534 (the JSON writer) merged into `dev` on 2026-10-27, so A needs no other

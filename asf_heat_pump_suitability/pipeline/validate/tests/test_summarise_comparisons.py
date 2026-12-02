@@ -270,7 +270,7 @@ class TestGenerateDictSummaryRow:
             ),
         ],
     )
-    def test_max_rel_change_skips_zero_old_values_and_uses_shares(
+    def test_max_relative_change_skips_zero_old_values_and_uses_shares(
         self, stage, key, edit, expected_metric
     ):
         """A metric with old = 0 is not used; changes in shares count as changes."""
@@ -290,7 +290,7 @@ class TestGenerateDictSummaryRow:
         target.update(edit)
         row = summarise_comparisons.generate_dict_summary_row(summary=summary)
         assert (
-            row["max_rel_change_metric"] == expected_metric
+            row["max_relative_change_metric"] == expected_metric
         ), f"The largest change should be {expected_metric}"
 
 
@@ -308,18 +308,18 @@ class TestGenerateDfComparisonSummary:
         assert (
             df["status"].to_list()[:5] == ["compared"] * 5
         ), "All compared rows should come before the rows with no comparison JSON"
-        changes = df["max_rel_change"].to_list()[:5]
+        changes = df["max_relative_change"].to_list()[:5]
         assert changes == sorted(
             changes, reverse=True
-        ), "Compared rows should be sorted by max_rel_change, largest first"
+        ), "Compared rows should be sorted by max_relative_change, largest first"
         top = df.row(0, named=True)
-        assert (top["stage"], top["max_rel_change_metric"]) == (
+        assert (top["stage"], top["max_relative_change_metric"]) == (
             "decision_tree",
             "tech:Individual or Networked heat pump",
         ), "East Lothian's top change is 2 of 9,831 UPRNs moving tech"
-        assert top["max_rel_change"] == pytest.approx(
+        assert top["max_relative_change"] == pytest.approx(
             2 / 9831
-        ), "max_rel_change should be |n_delta| / n_old of that tech"
+        ), "max_relative_change should be |n_delta| / n_old of that tech"
 
 
 class TestGetStrSummaryScope:
@@ -355,7 +355,7 @@ class TestGenerateStrSummaryMarkdown:
             release_date=RELEASE_DATE,
             la_slugs=["east_lothian", "midlothian"],
             n_top_changes=3,
-            min_rel_change=0.5,
+            min_relative_change=0.5,
         )
         expected_lines = [
             # Run-health table: stage, compared, comparison missing, stage failed
@@ -374,7 +374,7 @@ class TestGenerateStrSummaryMarkdown:
         ), "The top change should link the per-LA report"
 
     @pytest.mark.parametrize(
-        "n_top_changes, min_rel_change, expected_rows",
+        "n_top_changes, min_relative_change, expected_rows",
         [
             # East Lothian's changes: 0.0203%, 0.0186%, 0.0092%, 0, 0.
             # Two rows reach 0.01%, so both are listed although the floor is 1.
@@ -384,7 +384,7 @@ class TestGenerateStrSummaryMarkdown:
         ],
     )
     def test_top_changes_list_every_row_over_the_limit_and_at_least_n(
-        self, df_summary, n_top_changes, min_rel_change, expected_rows
+        self, df_summary, n_top_changes, min_relative_change, expected_rows
     ):
         """Top changes have no cap above the limit, and a floor of rows below it."""
         markdown = summarise_comparisons.generate_str_summary_markdown(
@@ -392,11 +392,11 @@ class TestGenerateStrSummaryMarkdown:
             release_date=RELEASE_DATE,
             la_slugs=["east_lothian", "midlothian"],
             n_top_changes=n_top_changes,
-            min_rel_change=min_rel_change,
+            min_relative_change=min_relative_change,
         )
         assert markdown.count("| east_lothian | ") == expected_rows, (
             f"Expected {expected_rows} top-change rows: every row at or over "
-            f"{min_rel_change:.2%}, and at least {n_top_changes}"
+            f"{min_relative_change:.2%}, and at least {n_top_changes}"
         )
 
     def test_top_change_names_every_metric_over_the_limit(self, df_summary):
@@ -406,7 +406,7 @@ class TestGenerateStrSummaryMarkdown:
             release_date=RELEASE_DATE,
             la_slugs=["east_lothian", "midlothian"],
             n_top_changes=5,
-            min_rel_change=0.00005,
+            min_relative_change=0.00005,
         )
         # The top-change line of each stage, e.g. "| east_lothian | uprns | ...".
         lines = {

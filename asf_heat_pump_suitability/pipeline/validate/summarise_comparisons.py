@@ -51,7 +51,7 @@ from asf_heat_pump_suitability.utils import save_utils
 STAGES = list(STAGE_OUTPUT_DATASETS)
 SUMMARY_DIR = config["output"]["compare_versions_summary"]
 N_TOP_CHANGES = config["compare_versions"]["summary_n_top_changes"]
-MIN_REL_CHANGE = config["compare_versions"]["summary_min_rel_change"]
+MIN_RELATIVE_CHANGE = config["compare_versions"]["summary_min_relative_change"]
 # Sort order of the statuses: compared rows first, then the rows with no JSON.
 STATUSES = ["compared", "comparison missing", "stage failed"]
 # Up to this many LAs, the output file name lists every LA slug.
@@ -110,8 +110,8 @@ SUMMARY_SCHEMA = {
     "local_authority": pl.String,
     "stage": pl.String,
     "status": pl.String,
-    "max_rel_change": pl.Float64,
-    "max_rel_change_metric": pl.String,
+    "max_relative_change": pl.Float64,
+    "max_relative_change_metric": pl.String,
     "schema_version": pl.Int64,
     "release_date_old": pl.String,
     "release_date_new": pl.String,
@@ -254,7 +254,7 @@ def generate_dict_summary_row(summary: dict) -> dict:
 
     Returns:
         dict: one value for each column of `SUMMARY_SCHEMA` that a JSON
-            gives, with max_rel_change and max_rel_change_metric
+            gives, with max_relative_change and max_relative_change_metric
     """
     row = {
         "schema_version": summary["schema_version"],
@@ -279,9 +279,9 @@ def generate_dict_summary_row(summary: dict) -> dict:
     # Keep the largest change and the name of its metric. No metric is
     # removed from the row: the other columns keep every value. When two
     # metrics have the same largest change (e.g. all 0), max() keeps the
-    # first, so max_rel_change_metric names only that one. The markdown
+    # first, so max_relative_change_metric names only that one. The markdown
     # names all of them (see _generate_str_metric_cell).
-    row["max_rel_change"], row["max_rel_change_metric"], _ = max(
+    row["max_relative_change"], row["max_relative_change_metric"], _ = max(
         generate_list_tuple_relative_changes(row=row),
         key=lambda change: change[0],
         default=(None, None, None),
@@ -380,7 +380,7 @@ def generate_df_comparison_summary(rows: list[dict]) -> pl.DataFrame:
     return pl.DataFrame(rows, schema=SUMMARY_SCHEMA).sort(
         [
             pl.col("status").cast(pl.Enum(STATUSES)),
-            "max_rel_change",
+            "max_relative_change",
             "local_authority",
             pl.col("stage").cast(pl.Enum(STAGES)),
         ],
@@ -410,14 +410,14 @@ def get_str_summary_scope(la_slugs: list[str], is_gb: bool) -> str:
     return f"{len(slugs)}_las_{slugs[0]}_to_{slugs[-1]}"
 
 
-def _generate_str_metric_cell(row: dict, min_rel_change: float) -> str:
+def _generate_str_metric_cell(row: dict, min_relative_change: float) -> str:
     """
     Make the "metric" cell of one row in the "Top changes" table.
 
     The "change" cell next to it already gives the largest change. This
     cell names the metric of that change. A row also has smaller changes in
     other metrics. The cell names a smaller change too when it is
-    `min_rel_change` or more, so a large change is not hidden behind a
+    `min_relative_change` or more, so a large change is not hidden behind a
     larger one.
 
     The metrics are those of `generate_list_tuple_relative_changes`: rows, uprns,
@@ -432,7 +432,7 @@ def _generate_str_metric_cell(row: dict, min_rel_change: float) -> str:
     Args:
         row (dict): one compared row of the summary table, i.e. one LA and
             one stage
-        min_rel_change (float): a change other than the largest is named
+        min_relative_change (float): a change other than the largest is named
             when it is this value or more (0.01 = 1%)
 
     Returns:
@@ -440,7 +440,7 @@ def _generate_str_metric_cell(row: dict, min_rel_change: float) -> str:
             have the largest change, which the "change" cell shows, and
             area_m2 changed by 4%. Or "no change" when all changes are 0.
     """
-    if row["max_rel_change"] == 0:
+    if row["max_relative_change"] == 0:
         return "no change"
     # Put the metrics into groups by their change, e.g.
     # {0.05: ["rows", "clusters"], 0.04: ["area_m2"]}. Metrics with the same
@@ -461,7 +461,7 @@ def _generate_str_metric_cell(row: dict, min_rel_change: float) -> str:
     also = [
         f"{' = '.join(labels)} {change * 100:.3g}%"
         for change, labels in others
-        if change >= min_rel_change
+        if change >= min_relative_change
     ]
     if also:
         cell += "; also " + ", ".join(also)
@@ -473,13 +473,13 @@ def generate_str_summary_markdown(
     release_date: str,
     la_slugs: list[str],
     n_top_changes: int,
-    min_rel_change: float,
+    min_relative_change: float,
 ) -> str:
     """
     Write the summary table as a short markdown report for people.
 
     The "Top changes" section lists every compared row with a change of
-    `min_rel_change` or more. If fewer rows than `n_top_changes` reach it,
+    `min_relative_change` or more. If fewer rows than `n_top_changes` reach it,
     the next largest changes are added until there are `n_top_changes` rows.
     E.g. with 1% and 10: if 671 rows change by 1% or more, it lists 671 rows.
     If 3 rows do, it lists 10.
@@ -490,7 +490,7 @@ def generate_str_summary_markdown(
         release_date (str): release date, YYYYMMDD
         la_slugs (list[str]): slugs of every LA in the run
         n_top_changes (int): minimum number of rows in "Top changes"
-        min_rel_change (float): change (0.01 = 1%) at or over which a row is
+        min_relative_change (float): change (0.01 = 1%) at or over which a row is
             always in "Top changes"
 
     Returns:
@@ -530,15 +530,15 @@ def generate_str_summary_markdown(
         ]
 
     df_compared = df_summary.filter(pl.col("status") == "compared")
-    # The rows are sorted by max_rel_change, so the rows over the limit are the
+    # The rows are sorted by max_relative_change, so the rows over the limit are the
     # first n_over rows.
-    n_over = (df_compared["max_rel_change"] >= min_rel_change).sum()
+    n_over = (df_compared["max_relative_change"] >= min_relative_change).sum()
     df_top = df_compared.head(max(n_top_changes, n_over))
     lines += [
         "",
         "## Top changes",
         "",
-        f"{n_over} compared rows have a change of {min_rel_change * 100:.3g}% "
+        f"{n_over} compared rows have a change of {min_relative_change * 100:.3g}% "
         f"or more since the older release. All are listed, and at least "
         f"{n_top_changes} rows.",
         "",
@@ -546,13 +546,15 @@ def generate_str_summary_markdown(
         "|---|---|---|---|---|---|",
     ]
     for row in df_top.iter_rows(named=True):
-        if row["max_rel_change"] is None:
+        if row["max_relative_change"] is None:
             change = metric = "-"
         else:
             # Significant figures, not fixed decimals, so a small real change
             # (e.g. 4 of 87,822 UPRNs) does not show as 0.
-            change = f"{row['max_rel_change'] * 100:.3g}%"
-            metric = _generate_str_metric_cell(row=row, min_rel_change=min_rel_change)
+            change = f"{row['max_relative_change'] * 100:.3g}%"
+            metric = _generate_str_metric_cell(
+                row=row, min_relative_change=min_relative_change
+            )
         report_path = row["json_path"].removesuffix(".json") + ".md"
         lines.append(
             f"| {row['local_authority']} | {row['stage']} | "
@@ -660,7 +662,7 @@ if __name__ == "__main__":
             release_date=release_date,
             la_slugs=la_slugs,
             n_top_changes=N_TOP_CHANGES,
-            min_rel_change=MIN_REL_CHANGE,
+            min_relative_change=MIN_RELATIVE_CHANGE,
         )
     )
     logging.info("Summary written to %s and %s", parquet_path, markdown_path)
