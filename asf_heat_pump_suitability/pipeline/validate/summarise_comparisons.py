@@ -509,14 +509,14 @@ def generate_str_summary_markdown(
         "",
         "## Run health",
         "",
-        f"| stage | {' | '.join(STATUSES)} |",
+        f"| stage | {' | '.join(f'n LAs {status}' for status in STATUSES)} |",
         f"|---|{'---|' * len(STATUSES)}",
     ]
     # One table row for each stage, then an "all" row for all stages together.
     # Each row counts the LAs with each status. Each LA has one status for each
     # stage, so a row adds up to the number of LAs. E.g. with 2 LAs:
-    # | stage | compared | comparison missing | stage failed |
-    # | uprns | 1        | 0                  | 1            |
+    # | stage | n LAs compared | n LAs comparison missing | n LAs stage failed |
+    # | uprns | 1              | 0                        | 1                  |
     for stage, df_stage in [
         *((stage, df_summary.filter(pl.col("stage") == stage)) for stage in STAGES),
         ("all", df_summary),

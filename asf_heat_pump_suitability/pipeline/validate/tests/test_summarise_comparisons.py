@@ -358,7 +358,7 @@ class TestGenerateStrSummaryMarkdown:
             min_relative_change=0.5,
         )
         expected_lines = [
-            # Run-health table: stage, compared, comparison missing, stage failed
+            "| stage | n LAs compared | n LAs comparison missing | n LAs stage failed |",
             "| uprns | 1 | 0 | 1 |",
             "| all | 5 | 1 | 4 |",
         ]
