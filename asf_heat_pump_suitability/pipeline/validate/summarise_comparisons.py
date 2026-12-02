@@ -294,7 +294,7 @@ def generate_dict_summary_row(summary: dict) -> dict:
         # On a tie (e.g. all 0), max() keeps the first metric in the list, so
         # max_relative_change_metric names only that one. No metric is removed
         # from the row, and the markdown names all tied metrics (see
-        # _generate_str_metric_cell).
+        # _generate_str_metric_field).
         change, metric, _ = max(changes, key=lambda item: item[0])
         row["max_relative_change"] = change
         row["max_relative_change_metric"] = metric
@@ -422,11 +422,11 @@ def get_str_summary_scope(la_slugs: list[str], is_gb: bool) -> str:
     return f"{len(slugs)}_las_{slugs[0]}_to_{slugs[-1]}"
 
 
-def _generate_str_metric_cell(row: dict, min_relative_change: float) -> str:
+def _generate_str_metric_field(row: dict, min_relative_change: float) -> str:
     """
-    Make the "metric" cell of one row in the "Top changes" table.
+    Make the "metric" field of one row in the "Top changes" table.
 
-    The cell names the metric with the largest relative change. After
+    The field names the metric with the largest relative change. After
     "also", it names each other metric with a relative change of
     `min_relative_change` or more, so a large change is not hidden.
     Metrics with the same relative change are joined with " = ", e.g.
@@ -454,10 +454,10 @@ def _generate_str_metric_cell(row: dict, min_relative_change: float) -> str:
     for change, _, label in generate_list_tuple_relative_changes(row=row):
         labels_by_change.setdefault(change, []).append(label)
     # Sort the groups from the largest change to the smallest. The first group
-    # is the largest change, and its metrics name the cell, e.g.
+    # is the largest change, and its metrics name the field, e.g.
     # "rows = clusters". The other groups are in `others`.
     (_, largest_labels), *others = sorted(labels_by_change.items(), reverse=True)
-    cell = " = ".join(largest_labels)
+    field = " = ".join(largest_labels)
     # Add each other group at or over the limit after "also", with its
     # change, e.g. "rows = clusters; also area_m2 4%".
     also = [
@@ -466,8 +466,8 @@ def _generate_str_metric_cell(row: dict, min_relative_change: float) -> str:
         if change >= min_relative_change
     ]
     if also:
-        cell += "; also " + ", ".join(also)
-    return cell
+        field += "; also " + ", ".join(also)
+    return field
 
 
 def generate_str_summary_markdown(
@@ -614,7 +614,7 @@ def generate_str_summary_markdown(
             # Significant figures, not fixed decimals, so a small real change
             # (e.g. 4 of 87,822 UPRNs) does not show as 0.
             change = f"{row['max_relative_change'] * 100:.3g}%"
-            metric = _generate_str_metric_cell(
+            metric = _generate_str_metric_field(
                 row=row, min_relative_change=min_relative_change
             )
         report_path = row["json_path"].removesuffix(".json") + ".md"
