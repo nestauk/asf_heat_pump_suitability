@@ -223,12 +223,18 @@ def generate_list_tuple_relative_changes(row: dict) -> list[tuple[float, str, st
     for metric in SHARE_METRICS:
         if row[metric] is not None:
             changes.append((abs(row[metric]), metric, metric))
-    # The share of UPRNs with no cluster is already relative, so its change
-    # is used as it is. A ratio of the small missing counts would be unstable.
-    # A version is null when its add_features output is missing.
-    if row["missing_share_old"] is not None and row["missing_share_new"] is not None:
-        share_change = row["missing_share_new"] - row["missing_share_old"]
-        changes.append((abs(share_change), "missing_share", "missing_share"))
+    # Divided by the old UPRN count, not by the old missing count: the
+    # missing count can be small, and a small divisor gives an unstable
+    # ratio. A version is null when its add_features output is missing.
+    missing_old, missing_new = row["uprns_missing_old"], row["uprns_missing_new"]
+    if missing_old is not None and missing_new is not None and row["uprns_in_old"]:
+        changes.append(
+            (
+                abs(missing_new - missing_old) / row["uprns_in_old"],
+                "uprns_missing",
+                f"uprns_missing ({missing_old:,} -> {missing_new:,})",
+            )
+        )
     for tech in row["tech_counts"] or []:
         if tech["n_old"]:
             metric = f"{TECH_METRIC_PREFIX}{tech['assigned_tech']}"

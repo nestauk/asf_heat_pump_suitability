@@ -260,26 +260,27 @@ class TestGenerateDictSummaryRow:
             # replaced by new ones. A removed_share of 0.5 is larger than the
             # change of every tech, so removed_share is the largest change.
             ("decision_tree", "uprn_churn", {"removed_share": 0.5}, "removed_share"),
-            # Clusters and area do not change, but 12% of UPRNs now have no
-            # cluster (0.5% before): the change in missing_share wins.
+            # Clusters and area do not change, but UPRNs with no cluster go
+            # from 292 to 7,040 of 58,674 (0.5% to 12%, the #519 failure).
+            # (7,040 - 292) / 58,674 = 0.115, so uprns_missing is the largest.
             (
                 "compute_contextual_features",
                 "uprns_missing_clusters",
-                {"missing_share": 0.12},
-                "missing_share",
+                {"uprns_missing": 7040},
+                "uprns_missing",
             ),
         ],
     )
-    def test_max_relative_change_skips_zero_old_values_and_uses_shares(
+    def test_max_relative_change_skips_zero_old_values_and_uses_churn_and_missing(
         self, stage, key, edit, expected_metric
     ):
-        """A metric with old = 0 is not used; changes in shares count as changes."""
+        """A count with old = 0 is not used; UPRN churn and missing UPRNs count."""
         summary = _load_fixture(name=f"{stage}_east_lothian_20261013_vs_20261014.json")
         # Find the dict in the JSON that the edit changes:
         # - tech_counts is a list of techs. The first one is the "(null)" tech.
         # - uprns_missing_clusters holds one dict for each release, "old" and
-        #   "new". Only "new" changes, so missing_share goes from 0.005 (old)
-        #   to 0.12 (new).
+        #   "new". Only "new" changes, so uprns_missing goes from 292 (old)
+        #   to 7,040 (new).
         # - uprn_churn is one dict.
         if key == "tech_counts":
             target = summary[key][0]

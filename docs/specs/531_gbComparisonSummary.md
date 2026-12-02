@@ -88,20 +88,26 @@ records the design decisions and why we made them.
    would change the schema when a label changes. A new JSON key (for
    example from #535) adds columns, not a new layout.
 
-6. **Rows are sorted by `max_relative_change`.** It is the largest absolute
-   value of `|delta| / old` for rows, UPRNs, clusters and area, the churn
-   `removed_share` and `added_share`, the change in the share of UPRNs with
-   no cluster (`|missing_share_new - missing_share_old|`, metric
-   `missing_share`), and `|n_delta| / n_old` for each tech.
+6. **Rows are sorted by `max_relative_change`.** A relative change is a
+   count that changed, divided by an old count (0.05 = 5%). The column is
+   the largest of: `|delta| / old` for rows, UPRNs, clusters and area; the
+   churn `removed_share` and `added_share` (UPRNs removed or added, divided
+   by the old UPRN count, from `compare_versions`); the change in UPRNs with
+   no cluster divided by the old UPRN count
+   (`|uprns_missing_new - uprns_missing_old| / uprns_in_old`, metric
+   `uprns_missing`); and `|n_delta| / n_old` for each tech.
    `max_relative_change_metric` names the metric, for example
    `tech:Networked heat pump`. A value with `old` = 0 is not used. Rows with
    no JSON come after all compared rows.
    _Rationale:_ a relative change makes LAs of different sizes comparable.
    Churn shares find "same total, different UPRNs", which a net delta
-   hides. The missing-cluster count is used as a change in its share, not
-   as a ratio of the counts: small counts give large, unstable ratios, but
-   a share is already relative. A rise from 0.5% to 12% is the #519 failure
-   that this table must show (added 2026-10-23, from a code review).
+   hides. The missing-cluster change is divided by the old UPRN count, not
+   by the old missing count: small counts give large, unstable ratios. A
+   rise from 0.5% to 12% of UPRNs is the #519 failure that this table must
+   show (added 2026-10-23, from a code review). Until 2026-12-02 this metric
+   was `|missing_share_new - missing_share_old|`, a difference in
+   percentage points. It was changed so that every metric in the column is
+   a relative change, after a PR #539 review question.
 
 7. **No new flag thresholds.** The table shows the existing
    `tolerance_warnings` from the JSON and sorts. It does not flag rows. The
