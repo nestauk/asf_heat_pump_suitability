@@ -426,32 +426,21 @@ def _generate_str_metric_cell(row: dict, min_relative_change: float) -> str:
     """
     Make the "metric" cell of one row in the "Top changes" table.
 
-    The "change" cell next to it already gives the largest change. This
-    cell names the metric of that change. A row also has smaller changes in
-    other metrics. The cell names a smaller change too when it is
-    `min_relative_change` or more, so a large change is not hidden behind a
-    larger one.
-
-    The metrics are those of `generate_list_tuple_relative_changes`: rows, uprns,
-    clusters, area_m2, removed_share, added_share, uprns_missing and the
-    UPRNs of each tech.
-
-    Two metrics can have the same change. E.g. in the cluster stage, one row
-    of the output is one cluster, so the row count and the cluster count
-    change by the same fraction. The cell names them together as
-    "rows = clusters", which means "rows and clusters both changed by this
-    amount". So no metric is hidden, and the same value is not shown twice.
+    The cell names the metric with the largest relative change. After
+    "also", it names each other metric with a relative change of
+    `min_relative_change` or more, so a large change is not hidden.
+    Metrics with the same relative change are joined with " = ", e.g.
+    "rows = clusters" in the cluster stage, where one row is one cluster.
 
     Args:
-        row (dict): one compared row of the summary table, i.e. one LA and
-            one stage
-        min_relative_change (float): a change other than the largest is named
-            when it is this value or more (0.01 = 1%)
+        row (dict): one compared row of the summary table (one LA and stage)
+        min_relative_change (float): relative change (0.01 = 1%) at or over
+            which a metric other than the largest is also named
 
     Returns:
-        str: e.g. "rows = clusters; also area_m2 4%": rows and clusters
-            have the largest change, which the "change" cell shows, and
-            area_m2 changed by 4%. Or "no change" when all changes are 0.
+        str: e.g. "rows = clusters; also area_m2 4%" (rows and clusters have
+            the largest relative change, and area_m2 has 4%), or "no change"
+            when every relative change is 0
     """
     if row["max_relative_change"] == 0:
         return "no change"
