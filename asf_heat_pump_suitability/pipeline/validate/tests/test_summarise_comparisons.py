@@ -256,7 +256,9 @@ class TestGenerateDictSummaryRow:
                 {"n_old": 0, "n_new": 50, "n_delta": 50},
                 "tech:Individual or Networked heat pump",
             ),
-            # Same total, but half the old UPRNs replaced: churn beats the techs.
+            # The UPRN total does not change, but half the old UPRNs are
+            # replaced by new ones. A removed_share of 0.5 is larger than the
+            # change of every tech, so removed_share is the largest change.
             ("decision_tree", "uprn_churn", {"removed_share": 0.5}, "removed_share"),
             # Clusters and area do not change, but 12% of UPRNs now have no
             # cluster (0.5% before): the change in missing_share wins.
