@@ -185,7 +185,7 @@ def load_list_dict_comparison_files(
     return files
 
 
-def generate_list_tuple_rel_changes(row: dict) -> list[tuple[float, str, str]]:
+def generate_list_tuple_relative_changes(row: dict) -> list[tuple[float, str, str]]:
     """
     List every relative change in one summary row.
 
@@ -282,7 +282,7 @@ def generate_dict_summary_row(summary: dict) -> dict:
     # first, so max_rel_change_metric names only that one. The markdown
     # names all of them (see _generate_str_metric_cell).
     row["max_rel_change"], row["max_rel_change_metric"], _ = max(
-        generate_list_tuple_rel_changes(row=row),
+        generate_list_tuple_relative_changes(row=row),
         key=lambda change: change[0],
         default=(None, None, None),
     )
@@ -420,7 +420,7 @@ def _generate_str_metric_cell(row: dict, min_rel_change: float) -> str:
     `min_rel_change` or more, so a large change is not hidden behind a
     larger one.
 
-    The metrics are those of `generate_list_tuple_rel_changes`: rows, uprns,
+    The metrics are those of `generate_list_tuple_relative_changes`: rows, uprns,
     clusters, area_m2, the UPRN shares and the UPRNs of each tech.
 
     Two metrics can have the same change. E.g. in the cluster stage, one row
@@ -449,7 +449,7 @@ def _generate_str_metric_cell(row: dict, min_rel_change: float) -> str:
     # A group keeps all its metrics, so a metric that is equal only by chance
     # is still named.
     labels_by_change = {}
-    for change, _, label in generate_list_tuple_rel_changes(row=row):
+    for change, _, label in generate_list_tuple_relative_changes(row=row):
         labels_by_change.setdefault(change, []).append(label)
     # Sort the groups from the largest change to the smallest. The first group
     # is the largest change, and its metrics name the cell, e.g.
