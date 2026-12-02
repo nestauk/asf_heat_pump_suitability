@@ -408,7 +408,7 @@ class TestGenerateStrSummaryMarkdown:
             f"{min_relative_change:.2%}, and at least {n_top_changes}"
         )
         assert (
-            "The next largest changes are also listed" in markdown
+            "next largest relative changes are also listed" in markdown
         ) == expect_floor_note, (
             "The floor note should show only when fewer rows than "
             "n_top_changes reach the limit"

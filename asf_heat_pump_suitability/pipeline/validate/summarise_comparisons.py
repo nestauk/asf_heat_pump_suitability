@@ -12,10 +12,10 @@ for the given LAs and gives one row for each LA and stage, with a status:
 - stage failed: no JSON and no stage output for the release
 
 Compared rows are sorted by their largest relative change since the older
-release: a count that changed, divided by an old count. The script writes a parquet table and a markdown summary, named for
-the LAs they cover: `comparison_summary_{scope}.parquet` and `.md`. Pass
---save to also upload both to
-`outputs/logs/compare_versions/{release_date}/` on S3.
+release: a count that changed, divided by an old count. The script writes a
+parquet table and a markdown summary, named for the LAs they cover:
+`comparison_summary_{scope}.parquet` and `.md`. Pass --save to also upload
+both to `outputs/logs/compare_versions/{release_date}/` on S3.
 
 Run it by hand after the Orbit jobs of a release finish.
 
@@ -497,10 +497,11 @@ def generate_str_summary_markdown(
     """
     Write the summary table as a short markdown report for people.
 
-    The "Top changes" section lists every compared row with a change of
-    `min_relative_change` or more. If fewer rows than `n_top_changes` reach it,
-    the next largest changes are added until there are `n_top_changes` rows.
-    E.g. with 1% and 10: if 671 rows change by 1% or more, it lists 671 rows.
+    The "Top changes" section lists every compared row with a relative
+    change of `min_relative_change` or more. If fewer rows than
+    `n_top_changes` reach it, the rows with the next largest relative
+    changes are added until there are `n_top_changes` rows. E.g. with 1% and
+    10: if 671 rows have a relative change of 1% or more, it lists 671 rows.
     If 3 rows do, it lists 10.
 
     Args:
@@ -509,8 +510,8 @@ def generate_str_summary_markdown(
         release_date (str): release date, YYYYMMDD
         la_slugs (list[str]): slugs of every LA in the run
         n_top_changes (int): minimum number of rows in "Top changes"
-        min_relative_change (float): change (0.01 = 1%) at or over which a row is
-            always in "Top changes"
+        min_relative_change (float): relative change (0.01 = 1%) at or over
+            which a row is always in "Top changes"
 
     Returns:
         str: the markdown report
@@ -597,18 +598,19 @@ def generate_str_summary_markdown(
     ]
 
     df_compared = df_summary.filter(pl.col("status") == "compared")
-    # The rows are sorted by max_relative_change, so the rows over the limit are the
-    # first n_over rows.
+    # The rows are sorted by max_relative_change, so the rows over the limit
+    # are the first n_over rows.
     n_over = (df_compared["max_relative_change"] >= min_relative_change).sum()
     df_top = df_compared.head(max(n_top_changes, n_over))
     intro = (
-        f"{n_over} compared rows have a change of {min_relative_change * 100:.3g}% "
-        "or more since the older release. All are listed."
+        f"{n_over} compared rows have a relative change of "
+        f"{min_relative_change * 100:.3g}% or more since the older release. "
+        "All are listed."
     )
     if n_over < n_top_changes:
         intro += (
-            " The next largest changes are also listed, up to "
-            f"{n_top_changes} rows in all."
+            " The rows with the next largest relative changes are also "
+            f"listed, up to {n_top_changes} rows in all."
         )
     lines += [
         "",
@@ -617,9 +619,9 @@ def generate_str_summary_markdown(
         intro,
         "",
         "change: the largest relative change of the row. A relative change is",
-        "a count that changed, divided by an old count, e.g. UPRNs with no",
-        "cluster that changed, divided by the old UPRNs. metric: the metric of",
-        "that change, then each other metric at or over the limit after also.",
+        "a count that changed, divided by an old count, e.g. 2 more UPRNs of",
+        "9,831 is 0.02%. metric: the metric of that change, then each other",
+        "metric at or over the limit after also.",
         '"rows, clusters (same change)" means that rows and clusters have the',
         "same relative change. report: the comparison report of the LA and",
         "stage.",
