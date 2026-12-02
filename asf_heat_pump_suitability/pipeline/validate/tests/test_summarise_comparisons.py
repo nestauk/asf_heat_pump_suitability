@@ -374,17 +374,22 @@ class TestGenerateStrSummaryMarkdown:
         ), "The top change should link the per-LA report"
 
     @pytest.mark.parametrize(
-        "n_top_changes, min_relative_change, expected_rows",
+        "n_top_changes, min_relative_change, expected_rows, expect_floor_note",
         [
             # East Lothian's changes: 0.0203%, 0.0186%, 0.0092%, 0, 0.
             # Two rows reach 0.01%, so both are listed although the floor is 1.
-            (1, 0.0001, 2),
+            (1, 0.0001, 2, False),
             # No row reaches 50%, so the floor of 3 rows still applies.
-            (3, 0.5, 3),
+            (3, 0.5, 3, True),
         ],
     )
     def test_top_changes_list_every_row_over_the_limit_and_at_least_n(
-        self, df_summary, n_top_changes, min_relative_change, expected_rows
+        self,
+        df_summary,
+        n_top_changes,
+        min_relative_change,
+        expected_rows,
+        expect_floor_note,
     ):
         """Top changes have no cap above the limit, and a floor of rows below it."""
         markdown = summarise_comparisons.generate_str_summary_markdown(
@@ -397,6 +402,12 @@ class TestGenerateStrSummaryMarkdown:
         assert markdown.count("| east_lothian | ") == expected_rows, (
             f"Expected {expected_rows} top-change rows: every row at or over "
             f"{min_relative_change:.2%}, and at least {n_top_changes}"
+        )
+        assert (
+            "The next largest changes are also listed" in markdown
+        ) == expect_floor_note, (
+            "The floor note should show only when fewer rows than "
+            "n_top_changes reach the limit"
         )
 
     def test_top_change_names_every_metric_over_the_limit(self, df_summary):

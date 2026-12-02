@@ -534,13 +534,20 @@ def generate_str_summary_markdown(
     # first n_over rows.
     n_over = (df_compared["max_relative_change"] >= min_relative_change).sum()
     df_top = df_compared.head(max(n_top_changes, n_over))
+    intro = (
+        f"{n_over} compared rows have a change of {min_relative_change * 100:.3g}% "
+        "or more since the older release. All are listed."
+    )
+    if n_over < n_top_changes:
+        intro += (
+            " The next largest changes are also listed, up to "
+            f"{n_top_changes} rows in all."
+        )
     lines += [
         "",
         "## Top changes",
         "",
-        f"{n_over} compared rows have a change of {min_relative_change * 100:.3g}% "
-        f"or more since the older release. All are listed, and at least "
-        f"{n_top_changes} rows.",
+        intro,
         "",
         "| LA | stage | releases | change | metric | report |",
         "|---|---|---|---|---|---|",
