@@ -254,7 +254,8 @@ def generate_dict_summary_row(summary: dict) -> dict:
 
     Returns:
         dict: one value for each column of `SUMMARY_SCHEMA` that a JSON
-            gives, with max_relative_change and max_relative_change_metric
+            gives, and, when the row has a change, max_relative_change and
+            max_relative_change_metric
     """
     row = {
         "schema_version": summary["schema_version"],
@@ -276,16 +277,15 @@ def generate_dict_summary_row(summary: dict) -> dict:
                 for key in MISSING_CLUSTERS_NUMBERS_TO_READ
             }
         )
-    # Keep the largest change and the name of its metric. No metric is
-    # removed from the row: the other columns keep every value. When two
-    # metrics have the same largest change (e.g. all 0), max() keeps the
-    # first, so max_relative_change_metric names only that one. The markdown
-    # names all of them (see _generate_str_metric_cell).
-    row["max_relative_change"], row["max_relative_change_metric"], _ = max(
-        generate_list_tuple_relative_changes(row=row),
-        key=lambda change: change[0],
-        default=(None, None, None),
-    )
+    changes = generate_list_tuple_relative_changes(row=row)
+    if changes:
+        # On a tie (e.g. all 0), max() keeps the first metric in the list, so
+        # max_relative_change_metric names only that one. No metric is removed
+        # from the row, and the markdown names all tied metrics (see
+        # _generate_str_metric_cell).
+        change, metric, _ = max(changes, key=lambda item: item[0])
+        row["max_relative_change"] = change
+        row["max_relative_change_metric"] = metric
     return row
 
 
