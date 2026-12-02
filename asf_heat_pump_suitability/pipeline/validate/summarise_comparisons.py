@@ -509,6 +509,11 @@ def generate_str_summary_markdown(
         "",
         "## Run health",
         "",
+        "Each row counts the LAs with each status for one stage. The all row",
+        "counts all stages together. compared: a comparison JSON exists.",
+        "comparison missing: the stage output exists, but no comparison JSON.",
+        "stage failed: the stage has no output for this release.",
+        "",
         f"| stage | {' | '.join(f'n LAs {status}' for status in STATUSES)} |",
         f"|---|{'---|' * len(STATUSES)}",
     ]
@@ -525,7 +530,13 @@ def generate_str_summary_markdown(
         lines.append(f"| {stage} | {' | '.join(counts)} |")
 
     df_missing = df_summary.filter(pl.col("status") != "compared")
-    lines += ["", "## Rows with no comparison", ""]
+    lines += [
+        "",
+        "## Rows with no comparison",
+        "",
+        "Each LA and stage that is not compared, with its status.",
+        "",
+    ]
     if df_missing.is_empty():
         lines.append("None.")
     else:
@@ -555,6 +566,11 @@ def generate_str_summary_markdown(
         "",
         intro,
         "",
+        "change: the largest relative change of the row. metric: the metric of",
+        "that change, then each other metric at or over the limit after also.",
+        '"rows = clusters" means that rows and clusters changed by the same',
+        "amount. report: the comparison report of the LA and stage.",
+        "",
         "| LA | stage | releases | change | metric | report |",
         "|---|---|---|---|---|---|",
     ]
@@ -580,7 +596,15 @@ def generate_str_summary_markdown(
         for row in df_summary.iter_rows(named=True)
         for warning in row["tolerance_warnings"] or []
     ]
-    lines += ["", "## Tolerance warnings", "", *(warnings or ["None."])]
+    lines += [
+        "",
+        "## Tolerance warnings",
+        "",
+        "The UPRN churn warnings of each comparison: a removed or added share",
+        "of UPRNs over its tolerance for the run's trigger.",
+        "",
+        *(warnings or ["None."]),
+    ]
 
     unused_paths = [
         f"- {path}" for paths in df_summary["unused_json_paths"] for path in paths
