@@ -444,25 +444,24 @@ def _generate_str_metric_field(row: dict, min_relative_change: float) -> str:
     """
     if row["max_relative_change"] == 0:
         return "no change"
-    # Put the metrics into groups by their change, e.g.
-    # {0.05: ["rows", "clusters"], 0.04: ["area_m2"]}. Metrics with the same
-    # change are in one group: e.g. rows and clusters in the cluster stage
-    # (one row is one cluster), or two techs that change by the same fraction.
-    # A group keeps all its metrics, so a metric that is equal only by chance
-    # is still named.
+    # Step 1: metrics with the same relative change go into one group, e.g.
+    # {0.05: ["rows", "clusters"], 0.04: ["area_m2"]}. All of them are
+    # kept, so a metric that is equal only by chance is still named.
     labels_by_change = {}
     for change, _, label in generate_list_tuple_relative_changes(row=row):
         labels_by_change.setdefault(change, []).append(label)
-    # Sort the groups from the largest change to the smallest. The first group
-    # is the largest change, and its metrics name the field, e.g.
-    # "rows = clusters". The other groups are in `others`.
-    (_, largest_labels), *others = sorted(labels_by_change.items(), reverse=True)
+    # Step 2: put the groups in order, largest relative change first, e.g.
+    # [(0.05, ["rows", "clusters"]), (0.04, ["area_m2"])].
+    groups = sorted(labels_by_change.items(), reverse=True)
+    # Step 3: the text starts with the metrics of the first group, e.g.
+    # "rows = clusters".
+    _, largest_labels = groups[0]
     field = " = ".join(largest_labels)
-    # Add each other group at or over the limit after "also", with its
-    # change, e.g. "rows = clusters; also area_m2 4%".
+    # Step 4: each other group at or over the limit goes after "also", with
+    # its relative change, e.g. "rows = clusters; also area_m2 4%".
     also = [
         f"{' = '.join(labels)} {change * 100:.3g}%"
-        for change, labels in others
+        for change, labels in groups[1:]
         if change >= min_relative_change
     ]
     if also:
