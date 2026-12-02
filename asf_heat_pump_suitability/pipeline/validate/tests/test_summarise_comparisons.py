@@ -294,6 +294,18 @@ class TestGenerateDictSummaryRow:
             row["max_relative_change_metric"] == expected_metric
         ), f"The largest change should be {expected_metric}"
 
+    def test_uprns_missing_change_is_divided_by_the_old_uprn_count(self):
+        """The change in UPRNs with no cluster is relative to the old UPRN count."""
+        summary = _load_fixture(
+            name="compute_contextual_features_east_lothian_20261013_vs_20261014.json"
+        )
+        # The old release has 292 UPRNs with no cluster, of 58,674 UPRNs.
+        summary["uprns_missing_clusters"]["new"]["uprns_missing"] = 7040
+        row = summarise_comparisons.generate_dict_summary_row(summary=summary)
+        assert row["max_relative_change"] == pytest.approx(
+            (7040 - 292) / 58674
+        ), "The change should be |missing new - missing old| / old UPRN count"
+
 
 class TestGenerateDfComparisonSummary:
     """Tests for `generate_df_comparison_summary`."""
@@ -444,6 +456,24 @@ class TestGenerateStrSummaryMarkdown:
             "| rows, clusters (same change) |" in lines["cluster"]
         ), "Metrics with the same value should be named together, not twice"
         assert "| no change |" in lines["uprns"], "A row with no change should say so"
+
+    def test_top_change_separates_the_also_groups_with_semicolons(self):
+        """Each group after "also" is apart from the next, as a group can have commas."""
+        summary = _load_fixture(
+            name="decision_tree_east_lothian_20261013_vs_20261014.json"
+        )
+        # A third tech changes: Networked heat pump, 7,869 -> 7,870 (0.0127%).
+        # So two groups come after "also".
+        summary["tech_counts"][4].update({"n_new": 7870, "n_delta": 1})
+        row = summarise_comparisons.generate_dict_summary_row(summary=summary)
+        field = summarise_comparisons._generate_str_metric_field(
+            row=row, min_relative_change=0.00005
+        )
+        assert field == (
+            "tech:Individual or Networked heat pump (9,831 -> 9,833); also "
+            "tech:Networked heat pump (7,869 -> 7,870) 0.0127%; "
+            "tech:Individual solution (34,992 -> 34,990) 0.00572%"
+        ), "The groups after also should be in order of change, with ; between them"
 
 
 class TestJsonNumbersToRead:
