@@ -6,6 +6,7 @@ import warnings
 from convertbng.util import convert_bng
 import numpy as np
 import pandas as pd
+from asf_heat_pump_suitability import config
 from asf_heat_pump_suitability.getters import load_data
 from asf_heat_pump_suitability.utils import geo_utils
 
@@ -183,7 +184,9 @@ def extend_gdf_osm_building_footprints_category(
     gdf: gpd.GeoDataFrame,
 ) -> gpd.GeoDataFrame:
     """"""
-    categorised_building_types = pd.read_csv("TBA")
+    categorised_building_types = pd.read_csv(
+        config["data"]["processed"]["osm_building_category_mapping"]
+    )
     type_to_category_mapping = categorised_building_types.set_index("type").to_dict()[
         "category"
     ]
