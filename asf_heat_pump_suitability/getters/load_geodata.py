@@ -681,3 +681,20 @@ def load_gdf_welsh_gov_conservation_areas(**kwargs) -> gpd.GeoDataFrame:
     )
 
     return gdf
+
+
+def load_gdf_osm_buildings_data(nation: str = None) -> gpd.GeoDataFrame:
+    if nation:
+        nation = [nation.lower()]
+    else:
+        nation = ["england", "scotland", "wales"]
+
+    return pd.concat(
+        [
+            gpd.read_file(
+                config["data"]["geodata"]["osm"][f"{n}_layers"],
+                layer="gis_osm_buildings_a_free",
+            )
+            for n in nation
+        ]
+    )
