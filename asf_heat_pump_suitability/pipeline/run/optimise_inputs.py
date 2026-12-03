@@ -27,6 +27,7 @@ from asf_heat_pump_suitability import config
 from asf_heat_pump_suitability.schemas import nsul_schema
 from asf_heat_pump_suitability.getters import load_geodata
 from asf_heat_pump_suitability.utils import save_utils, geo_utils
+from asf_heat_pump_suitability.pipeline.transform import building_footprint
 
 
 def build_df_grid_square_lookup() -> pl.DataFrame:
@@ -372,3 +373,27 @@ if __name__ == "__main__":
             config["data"]["geodata"]["gb_coast_boundaries_parquet"],
             write_covering_bbox=True,
         )
+
+    if not datasets or "osm" in datasets:
+        # First assign the category mapping
+        osm_buildings_gdf = gpd.read_file()
+        osm_buildings_gdf = (
+            building_footprint.extend_gdf_osm_building_footprints_category(
+                gdf=osm_buildings_gdf
+            ).reset_index()
+        )
+
+        # Partition geometries
+        osm_buildings_gdf = osm_buildings_gdf.join(osm_buildings_gdf["geometry"].bounds)
+        osm_buildings_df = pl.from_pandas(osm_buildings_gdf.drop(columns="geometry"))
+
+        osm_buildings_df = assign_df_grid_squares(osm_buildings_df)
+        save_utils.save_to_s3(osm_buildings_df, config["data"]["geodata"]["TBA"])
+
+        # Missing joining back full building footprint geometries
+
+        s3_fname = config["data"]["geodata"]["TBA"]
+        partition_geofile_to_grid_squares(
+            df=osm_buildings_df, grid_squares=grid_squares, fpath=s3_fname
+        )
+        del osm_buildings_df
