@@ -387,7 +387,7 @@ if __name__ == "__main__":
 
     if not datasets or "osm" in datasets:
         # First assign the category mapping
-        osm_buildings_gdf = gpd.read_file()
+        osm_buildings_gdf = load_geodata.load_gdf_osm_buildings_data()
         osm_buildings_gdf = (
             building_footprint.extend_gdf_osm_building_footprints_category(
                 gdf=osm_buildings_gdf
@@ -408,9 +408,12 @@ if __name__ == "__main__":
             how="left",
             on="osm_id",
         )
-        save_utils.save_to_s3(osm_buildings_gs_gdf, config["data"]["geodata"]["TBA"])
+        save_utils.save_to_s3(
+            osm_buildings_gs_gdf,
+            config["data"]["geodata"]["osm"]["gb_buildings_parquet"],
+        )
 
-        s3_fname = config["data"]["geodata"]["TBA"]
+        s3_fname = config["data"]["geodata"]["osm"]["buildings_partitioned"]
         partition_geofile_to_grid_squares(
             df=osm_buildings_gs_gdf, grid_squares=grid_squares, fpath=s3_fname
         )
