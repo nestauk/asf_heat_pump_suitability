@@ -5,6 +5,7 @@ import pyproj
 import warnings
 from convertbng.util import convert_bng
 import numpy as np
+import pandas as pd
 from asf_heat_pump_suitability.getters import load_data
 from asf_heat_pump_suitability.utils import geo_utils
 
@@ -174,5 +175,26 @@ def extend_gdf_building_footprint_id(gdf: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
     coords = gdf.representative_point().get_coordinates()
     ids = coords["x"].astype(str) + "_" + coords["y"].astype(str)
     gdf["building_id"] = ids
+
+    return gdf
+
+
+def extend_gdf_osm_building_footprints_category(
+    gdf: gpd.GeoDataFrame,
+) -> gpd.GeoDataFrame:
+    """"""
+    categorised_building_types = pd.read_csv("TBA")
+    type_to_category_mapping = categorised_building_types.set_index("type").to_dict()[
+        "category"
+    ]
+
+    missing_types = set(gdf["type"]).difference(set(type_to_category_mapping["type"]))
+    assert (
+        len(missing_types) == 0
+    ), f"Types present in the OSM building data are not found in the mapping: {missing_types}"
+
+    gdf["building_category"] = (
+        gdf["type"].map(type_to_category_mapping).fillna("unknown")
+    )
 
     return gdf
