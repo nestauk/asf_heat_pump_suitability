@@ -31,6 +31,13 @@ data:
     # Path to folders with UPRN national statistics lookup files for GB
     gb_uprn_lookup: "s3://asf-local-heat-planning-tool/inputs/lookup/NSUL_DEC_2025/"
     gb_uprn_lookup_partitioned: "s3://asf-local-heat-planning-tool/inputs/lookup/NSUL_DEC_2025_partitioned/{grid_square}_NSUL.parquet"
+    # OSM data layers for GB
+    osm:
+      england_layers: "s3://asf-local-heat-planning-tool/inputs/geodata/england.gpkg"
+      scotland_layers: "s3://asf-local-heat-planning-tool/inputs/geodata/20261109_OSM_scotland.gpkg"
+      wales_layers: "s3://asf-local-heat-planning-tool/inputs/geodata/20261109_OSM_wales.gpkg"
+      gb_buildings_parquet: "s3://asf-local-heat-planning-tool/inputs/geodata/gb_osm_buildings.parquet"
+      buildings_partitioned: "s3://asf-local-heat-planning-tool/inputs/geodata/osm_partitioned/{grid_square}_osm_buildings.parquet"
 
     boundaries:
       # UK LA boundaries
@@ -87,6 +94,7 @@ data:
     # Manually labelled blocks of flats
     manually_labelled_block_of_flats: "s3://asf-local-heat-planning-tool/inputs/processed/{release_date}_manually_labelled_block_of_flats.parquet"
     uprn_to_building_id_mapping: "s3://asf-local-heat-planning-tool/outputs/models/block_of_flats_classifier/{release_date}/{local_authorities}_uprn_to_building_mapping_non_domestic_and_domestic.parquet"
+    osm_building_category_mapping: "s3://asf-local-heat-planning-tool/inputs/processed/osm_building_type_categories.csv"
 
 constant:
   s3:
