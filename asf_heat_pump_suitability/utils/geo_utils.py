@@ -247,3 +247,12 @@ def convert_gdf_to_df(gdf: gpd.GeoDataFrame) -> pl.DataFrame:
     assert gdf.geom_type.unique() == "Point"
     gdf[["X", "Y"]] = gdf.get_coordinates()
     return pl.from_pandas(gdf.drop(columns="geometry"))
+
+
+def generate_df_exploded_envelope(gdf: gpd.GeoDataFrame, id_col: str) -> pd.DataFrame:
+    bounds_df = gdf.envelope.get_coordinates(index_parts=True).drop_duplicates()
+    return (
+        bounds_df.reset_index()
+        .merge(gdf[[id_col]], how="left", left_on="level_0", right_index=True)
+        .drop(columns=["level_0", "level_1"])
+    )
