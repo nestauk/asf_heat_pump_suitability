@@ -394,17 +394,24 @@ if __name__ == "__main__":
             ).reset_index()
         )
 
-        # Partition geometries
-        osm_buildings_gdf = osm_buildings_gdf.join(osm_buildings_gdf["geometry"].bounds)
-        osm_buildings_df = pl.from_pandas(osm_buildings_gdf.drop(columns="geometry"))
+        # Partition geometries based on the coordinates of their bounds
+        osm_bounds_df = geo_utils.generate_df_exploded_envelope(
+            gdf=osm_buildings_gdf, id_col="osm_id"
+        )
+        osm_bounds_df = assign_df_grid_squares(osm_bounds_df).unique(
+            subset=["osm_id", "grid_square"]
+        )
 
-        osm_buildings_df = assign_df_grid_squares(osm_buildings_df)
-        save_utils.save_to_s3(osm_buildings_df, config["data"]["geodata"]["TBA"])
-
-        # Missing joining back full building footprint geometries
+        # Join geometries back to grid squares
+        osm_buildings_gs_gdf = osm_buildings_gdf.merge(
+            osm_bounds_df.select(["osm_id", "grid_square"]).to_pandas(),
+            how="left",
+            on="osm_id",
+        )
+        save_utils.save_to_s3(osm_buildings_gs_gdf, config["data"]["geodata"]["TBA"])
 
         s3_fname = config["data"]["geodata"]["TBA"]
         partition_geofile_to_grid_squares(
-            df=osm_buildings_df, grid_squares=grid_squares, fpath=s3_fname
+            df=osm_buildings_gs_gdf, grid_squares=grid_squares, fpath=s3_fname
         )
-        del osm_buildings_df
+        del osm_buildings_gdf, osm_bounds_df, osm_buildings_gs_gdf
