@@ -20,6 +20,7 @@ from collections import defaultdict
 
 import polars as pl
 import polars.selectors as cs
+import geopandas as gpd
 
 import s3fs
 
@@ -92,7 +93,7 @@ def assign_df_grid_squares(
 
 
 def partition_geofile_to_grid_squares(
-    df: pl.DataFrame | List[pl.DataFrame],
+    df: pl.DataFrame | gpd.GeoDataFrame | List[pl.DataFrame] | List[gpd.GeoDataFrame],
     fpath: str,
     grid_squares: list = None,
     multi_file: bool = False,
@@ -101,7 +102,7 @@ def partition_geofile_to_grid_squares(
     Partition a single dataframe containing geospatial information into GB 100km grid squares and save to S3.
 
     Args:
-        df (pl.DataFrame): dataframe or list of dataframes to partition containing `grid_square` column
+        df (pl.DataFrame | gpd.GeoDataFrame | List[pl.DataFrame] | List[gpd.GeoDataFrame]): dataframe or list of dataframes to partition containing `grid_square` column
         fpath (str): generic path to save partitioned files to. String must contain `{grid_square}` for formatting corresponding
         grid square for each file.
         grid_squares (list): selected grid squares contained in `df`. Default None to using all grid squares in the dataframe.
@@ -123,9 +124,14 @@ def partition_geofile_to_grid_squares(
                 chunk_df["grid_square"].unique() if not grid_squares else grid_squares
             )
             for grid_square in _grid_squares:
-                partition = chunk_df.filter(pl.col("grid_square") == grid_square).drop(
-                    "grid_square"
-                )
+                if isinstance(chunk_df, gpd.GeoDataFrame):
+                    partition = chunk_df[chunk_df["grid_square"] == grid_square].drop(
+                        columns="grid_square"
+                    )
+                else:
+                    partition = chunk_df.filter(
+                        pl.col("grid_square") == grid_square
+                    ).drop("grid_square")
                 if grid_square in existing_gs:
                     # This will represent the count of file suffixes for each grid square
                     existing_suffixes[grid_square] += 1
@@ -152,9 +158,14 @@ def partition_geofile_to_grid_squares(
             df = df[0]
         grid_squares = df["grid_square"].unique() if not grid_squares else grid_squares
         for grid_square in grid_squares:
-            partition = df.filter(pl.col("grid_square") == grid_square).drop(
-                "grid_square"
-            )
+            if isinstance(df, gpd.GeoDataFrame):
+                partition = df[df["grid_square"] == grid_square].drop(
+                    columns="grid_square"
+                )
+            else:
+                partition = df.filter(pl.col("grid_square") == grid_square).drop(
+                    "grid_square"
+                )
             print(
                 f"Saving {len(partition):,} rows for grid square {grid_square} to {fpath.format(grid_square=grid_square)}..."
             )
