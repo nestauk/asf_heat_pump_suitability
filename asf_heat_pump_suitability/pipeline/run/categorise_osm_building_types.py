@@ -1321,6 +1321,11 @@ if __name__ == "__main__":
     # Save building type and category to new file
     print(f"Saving building type to category mapping to path: {OUTPUT_PATH}")
     save_utils.save_to_s3(
-        pl.DataFrame(building_type_mapping),
+        pl.DataFrame(
+            {
+                "type": building_type_mapping.keys(),
+                "category": building_type_mapping.values(),
+            }
+        ),
         "s3://asf-local-heat-planning-tool/inputs/processed/osm_building_type_categories.parquet",
     )
