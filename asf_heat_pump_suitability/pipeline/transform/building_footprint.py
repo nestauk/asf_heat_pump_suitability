@@ -201,7 +201,7 @@ def extend_gdf_osm_building_footprints_category(
         "category"
     ]
 
-    missing_types = set(gdf["type"]).difference(set(type_to_category_mapping["type"]))
+    missing_types = set(gdf["type"]).difference(set(type_to_category_mapping.keys()))
     assert (
         len(missing_types) == 0
     ), f"Types present in the OSM building data are not found in the mapping: {missing_types}"
