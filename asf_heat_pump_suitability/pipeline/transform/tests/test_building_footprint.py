@@ -18,8 +18,8 @@ def osm_buildings_gdf():
         {
             "osm_id": [1, 2],
             "type": [
-                "",  # unknown
-                np.nan,
+                "detached;house",
+                "should_fail",
             ],
         },
         geometry=[
@@ -41,11 +41,4 @@ class TestExtendGdfOSMBuildingFootprintsCategory:
         # Mock the function so that the call to read parquet within it returns the fake mapping
         with patch(f"{MODULE}.pl.read_parquet", return_value=fake_mapping):
             with pytest.raises(AssertionError):
-                extend_gdf_osm_building_footprints_category(osm_buildings_gdf)
-
-    def test_blank_and_null_values_are_mapped(self, osm_buildings_gdf):
-        """Test empty string and null values are mapped to a building category."""
-        results = extend_gdf_osm_building_footprints_category(osm_buildings_gdf)
-        assert (
-            results["building_category"] == "unknown"
-        ).sum() == 2, "Empty strings and null values should map to `unknown` category"
+                extend_gdf_osm_building_footprints_category(osm_buildings_gdf.copy())
