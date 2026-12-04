@@ -183,7 +183,17 @@ def extend_gdf_building_footprint_id(gdf: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
 def extend_gdf_osm_building_footprints_category(
     gdf: gpd.GeoDataFrame,
 ) -> gpd.GeoDataFrame:
-    """"""
+    """
+    Extend OSM building geodataframe with `building_category` column which classifies the OSM building `type` field into
+    six major classes: domestic; non-domestic; residential institutions; ancillary buildings; mixed use; non-building;
+    unknown.
+
+    Args:
+        gdf (gpd.GeoDataFrame): OSM building dataset with building `type` column
+
+    Returns:
+        gpd.GeoDataFrame: OSM building dataset with new `category` column
+    """
     categorised_building_types = pd.read_csv(
         config["data"]["processed"]["osm_building_category_mapping"]
     )

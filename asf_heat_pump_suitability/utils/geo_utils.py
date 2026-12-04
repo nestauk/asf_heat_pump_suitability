@@ -250,6 +250,17 @@ def convert_gdf_to_df(gdf: gpd.GeoDataFrame) -> pl.DataFrame:
 
 
 def generate_df_exploded_envelope(gdf: gpd.GeoDataFrame, id_col: str) -> pd.DataFrame:
+    """
+    Generate envelope geometry of polygons and explode into one row per point (dropping duplicates) and assign each point
+    the original ID of the polygon it came from. See geopandas.GeoSeries.envelope for docs.
+
+    Args:
+        gdf (gpd.GeoDataFrame): polygon geometries with ID
+        id_col (str): name of ID column
+
+    Returns:
+        gpd.GeoDataFrame: exploded envelope geometries with original IDs
+    """
     bounds_df = gdf.envelope.get_coordinates(index_parts=True).drop_duplicates()
     return (
         bounds_df.reset_index()
