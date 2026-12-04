@@ -225,7 +225,7 @@ def parse_arguments() -> argparse.Namespace:
 
     parser.add_argument(
         "--datasets",
-        help="Datasets to process of: UPRN; UPRN_lookup; POI; EPC_domestic; EPC_commercial; coastline. Defaults to all datasets with optimisation options.",
+        help="Datasets to process of: UPRN; UPRN_lookup; POI; EPC_domestic; EPC_commercial; coastline; osm. Defaults to all datasets with optimisation options.",
         type=str,
         nargs="+",
         default=None,
@@ -236,14 +236,14 @@ def parse_arguments() -> argparse.Namespace:
 
 if __name__ == "__main__":
     import boto3
-    import geopandas as gpd
     from asf_heat_pump_suitability.getters import base_getters
     from asf_heat_pump_suitability.utils import s3_utils
 
     args = parse_arguments()
     datasets = args.datasets
     grid_squares = (
-        args.grid_squares or load_geodata.load_gdf_bng_grid_squares()["bng_ref"]
+        args.grid_squares
+        or load_geodata.load_gdf_bng_grid_squares()["bng_ref"].tolist()
     )
 
     gs_lookup = build_df_grid_square_lookup()
@@ -386,22 +386,28 @@ if __name__ == "__main__":
         )
 
     if not datasets or "osm" in datasets:
-        # First assign the category mapping
-        osm_buildings_gdf = load_geodata.load_gdf_osm_buildings_data()
+        # Buildings near nation borders may appear in more than one nation file, so drop duplicate IDs
+        osm_buildings_gdf = load_geodata.load_gdf_osm_buildings_data().drop_duplicates(
+            subset="osm_id"
+        )
+
+        # Assign the category mapping
         osm_buildings_gdf = (
             building_footprint.extend_gdf_osm_building_footprints_category(
                 gdf=osm_buildings_gdf
-            ).reset_index()
+            ).reset_index(drop=True)
         )
 
         # Partition geometries based on the coordinates of their bounds.
         # Buildings whose bounds cross grid square boundaries will appear in multiple partitions.
-        osm_bounds_df = geo_utils.generate_df_exploded_envelope(
-            gdf=osm_buildings_gdf, id_col="osm_id"
+        osm_bounds_df = pl.from_pandas(
+            geo_utils.generate_df_exploded_envelope(
+                gdf=osm_buildings_gdf, id_col="osm_id"
+            )
         )
-        osm_bounds_df = assign_df_grid_squares(osm_bounds_df).unique(
-            subset=["osm_id", "grid_square"]
-        )
+        osm_bounds_df = assign_df_grid_squares(
+            osm_bounds_df, x_col="x", y_col="y", gs_lookup=gs_lookup
+        ).unique(subset=["osm_id", "grid_square"])
 
         # Join geometries back to grid squares
         osm_buildings_gs_gdf = osm_buildings_gdf.merge(
@@ -409,6 +415,8 @@ if __name__ == "__main__":
             how="left",
             on="osm_id",
         )
+        del osm_buildings_gdf, osm_bounds_df
+
         save_utils.save_to_s3(
             osm_buildings_gs_gdf,
             config["data"]["geodata"]["osm"]["gb_buildings_parquet"],
@@ -418,4 +426,4 @@ if __name__ == "__main__":
         partition_geofile_to_grid_squares(
             df=osm_buildings_gs_gdf, grid_squares=grid_squares, fpath=s3_fname
         )
-        del osm_buildings_gdf, osm_bounds_df, osm_buildings_gs_gdf
+        del osm_buildings_gs_gdf
