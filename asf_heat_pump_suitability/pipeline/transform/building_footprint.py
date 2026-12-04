@@ -197,9 +197,9 @@ def extend_gdf_osm_building_footprints_category(
     categorised_building_types = pl.read_parquet(
         config["data"]["processed"]["osm_building_category_mapping"]
     )
-    type_to_category_mapping = categorised_building_types.set_index("type").to_dict()[
-        "category"
-    ]
+    type_to_category_mapping = dict(
+        zip(categorised_building_types["type"], categorised_building_types["category"])
+    )
 
     missing_types = set(gdf["type"]).difference(set(type_to_category_mapping.keys()))
     assert (
