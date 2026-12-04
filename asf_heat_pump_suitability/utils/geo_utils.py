@@ -259,11 +259,11 @@ def generate_df_exploded_envelope(gdf: gpd.GeoDataFrame, id_col: str) -> pd.Data
         id_col (str): name of ID column
 
     Returns:
-        gpd.GeoDataFrame: exploded envelope geometries with original IDs
+        pd.DataFrame: exploded envelope coordinates with original IDs
     """
-    bounds_df = gdf.envelope.get_coordinates(index_parts=True).drop_duplicates()
+    bounds_df = gdf.envelope.get_coordinates(index_parts=True).reset_index()
     return (
-        bounds_df.reset_index()
+        bounds_df.drop_duplicates(subset=["level_0", "x", "y"])
         .merge(gdf[[id_col]], how="left", left_on="level_0", right_index=True)
         .drop(columns=["level_0", "level_1"])
     )
