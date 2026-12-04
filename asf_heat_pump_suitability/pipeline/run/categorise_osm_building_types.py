@@ -1300,6 +1300,7 @@ BUILDING_TYPE_CATEGORIES = {
 
 if __name__ == "__main__":
     import polars as pl
+    from asf_heat_pump_suitability.utils import save_utils
 
     # Create dict of building type to category
     building_type_mapping = dict()
@@ -1319,4 +1320,7 @@ if __name__ == "__main__":
 
     # Save building type and category to new file
     print(f"Saving building type to category mapping to path: {OUTPUT_PATH}")
-    pl.DataFrame(building_type_mapping).write_parquet(OUTPUT_PATH)
+    save_utils.save_to_s3(
+        pl.DataFrame(building_type_mapping),
+        "s3://asf-local-heat-planning-tool/inputs/processed/osm_building_type_categories.parquet",
+    )
