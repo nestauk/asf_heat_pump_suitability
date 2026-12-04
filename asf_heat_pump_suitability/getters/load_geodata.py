@@ -684,6 +684,17 @@ def load_gdf_welsh_gov_conservation_areas(**kwargs) -> gpd.GeoDataFrame:
 
 
 def load_gdf_osm_buildings_data(nation: str = None) -> gpd.GeoDataFrame:
+    """
+    Load Open Street Map (OSM) buildings layer data for specified nation. CRS British National Grid (EPSG:27700) transformed
+    from WGS84.
+
+    Args:
+        nation (str): devolved nation to load data for, of 'England', 'Scotland', or 'Wales'. Case insensitive. Default
+        Null to load for all of GB.
+
+    Returns:
+        gpd.GeoDataFrame: OSM buildings layer data for specified nation
+    """
     if nation:
         nation = [nation.lower()]
     else:
@@ -694,7 +705,7 @@ def load_gdf_osm_buildings_data(nation: str = None) -> gpd.GeoDataFrame:
             gpd.read_file(
                 config["data"]["geodata"]["osm"][f"{n}_layers"],
                 layer="gis_osm_buildings_a_free",
-            )
+            ).to_crs(config["constant"]["target_crs"])
             for n in nation
         ]
     )
