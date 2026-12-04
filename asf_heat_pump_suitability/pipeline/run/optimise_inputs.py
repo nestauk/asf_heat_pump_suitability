@@ -394,7 +394,8 @@ if __name__ == "__main__":
             ).reset_index()
         )
 
-        # Partition geometries based on the coordinates of their bounds
+        # Partition geometries based on the coordinates of their bounds.
+        # Buildings whose bounds cross grid square boundaries will appear in multiple partitions.
         osm_bounds_df = geo_utils.generate_df_exploded_envelope(
             gdf=osm_buildings_gdf, id_col="osm_id"
         )
