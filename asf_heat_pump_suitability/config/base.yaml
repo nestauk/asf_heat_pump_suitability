@@ -94,7 +94,7 @@ data:
     # Manually labelled blocks of flats
     manually_labelled_block_of_flats: "s3://asf-local-heat-planning-tool/inputs/processed/{release_date}_manually_labelled_block_of_flats.parquet"
     uprn_to_building_id_mapping: "s3://asf-local-heat-planning-tool/outputs/models/block_of_flats_classifier/{release_date}/{local_authorities}_uprn_to_building_mapping_non_domestic_and_domestic.parquet"
-    osm_building_category_mapping: "s3://asf-local-heat-planning-tool/inputs/processed/osm_building_type_categories.csv"
+    osm_building_category_mapping: "s3://asf-local-heat-planning-tool/inputs/processed/osm_building_type_categories.parquet"
 
 constant:
   s3:
