@@ -48,7 +48,7 @@ def _generate_dict_s3_comparison_file(path: str, summary: dict, minute: int) -> 
         path (str): S3 path of the JSON file
         summary (dict): the comparison summary
         minute (int): minute of the S3 write time. A higher minute makes the
-            file newer, so a test can set which of two JSONs is newest
+            file newer, so the script can tell which of two JSONs is newest
 
     Returns:
         dict: keys path, last_modified and summary
