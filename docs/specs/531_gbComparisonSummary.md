@@ -88,20 +88,26 @@ records the design decisions and why we made them.
    would change the schema when a label changes. A new JSON key (for
    example from #535) adds columns, not a new layout.
 
-6. **Rows are sorted by `max_rel_change`.** It is the largest absolute
-   value of `|delta| / old` for rows, UPRNs, clusters and area, the churn
-   `removed_share` and `added_share`, the change in the share of UPRNs with
-   no cluster (`|missing_share_new - missing_share_old|`, metric
-   `missing_share`), and `|n_delta| / n_old` for each tech.
-   `max_rel_change_metric` names the metric, for example
+6. **Rows are sorted by `max_relative_change`.** A relative change is a
+   count that changed, divided by an old count (0.05 = 5%). The column is
+   the largest of: `|delta| / old` for rows, UPRNs, clusters and area; the
+   churn `removed_share` and `added_share` (UPRNs removed or added, divided
+   by the old UPRN count, from `compare_versions`); the change in UPRNs with
+   no cluster divided by the old UPRN count
+   (`|uprns_missing_new - uprns_missing_old| / uprns_in_old`, metric
+   `uprns_missing`); and `|n_delta| / n_old` for each tech.
+   `max_relative_change_metric` names the metric, for example
    `tech:Networked heat pump`. A value with `old` = 0 is not used. Rows with
    no JSON come after all compared rows.
    _Rationale:_ a relative change makes LAs of different sizes comparable.
    Churn shares find "same total, different UPRNs", which a net delta
-   hides. The missing-cluster count is used as a change in its share, not
-   as a ratio of the counts: small counts give large, unstable ratios, but
-   a share is already relative. A rise from 0.5% to 12% is the #519 failure
-   that this table must show (added 2026-10-23, from a code review).
+   hides. The missing-cluster change is divided by the old UPRN count, not
+   by the old missing count: small counts give large, unstable ratios. A
+   rise from 0.5% to 12% of UPRNs is the #519 failure that this table must
+   show (added 2026-10-23, from a code review). Until 2026-12-02 this metric
+   was `|missing_share_new - missing_share_old|`, a difference in
+   percentage points. It was changed so that every metric in the column is
+   a relative change, after a PR #539 review question.
 
 7. **No new flag thresholds.** The table shows the existing
    `tolerance_warnings` from the JSON and sorts. It does not flag rows. The
@@ -121,17 +127,23 @@ records the design decisions and why we made them.
    pinned on purpose with `--old_release_date`.
 
 9. **The output is a parquet table and a short markdown summary.** The
-   markdown has the run-health counts by status and stage, the rows that
-   are not `compared`, the top changes (with the tech line for rows where a
-   tech moved most), the tolerance warnings, the extra JSON files, and the
-   S3 path of each per-LA report it names. The top changes list **every**
-   compared row whose `max_rel_change` is at least
-   `compare_versions.summary_min_rel_change` (0.01, so 1%), with no cap,
+   markdown starts with a note that names the parquet file, what one row
+   is and the sort. Then it has, in this order: the run-health counts by
+   status and stage, the rows that are not `compared`, the tolerance
+   warnings, the extra JSON files, and last the top changes (with the tech
+   line for rows where a tech moved most, and the S3 path of each per-LA
+   report it names). The top changes are last because they can be long.
+   Each table has a short description. The top changes list **every**
+   compared row whose `max_relative_change` is at least
+   `compare_versions.summary_min_relative_change` (0.01, so 1%), with no cap,
    and at least `compare_versions.summary_n_top_changes` rows (10). Each
    listed row names its largest metric and also every other metric at or
    over the limit, for example `clusters; also rows 1.99%`. Metrics with
-   the same value are named together, for example `rows = clusters` (in
-   the `cluster` stage one row is one cluster) or `rows = uprns = removed_share` (UPRNs only removed). A row with no change says
+   the same value are named together, for example
+   `rows, clusters (same change)` (in the `cluster` stage one row is one
+   cluster) or `rows, uprns, removed_share (same change)` (UPRNs only
+   removed). Until 2026-12-02 the format was `rows = clusters`. Two readers
+   took the `=` to mean that the counts are equal, so it was changed. A row with no change says
    `no change`. Added 2026-11-11: the largest metric alone hid a second
    large change in the same row. Equal values are grouped, not dropped,
    because two different metrics can be equal by chance.
@@ -182,7 +194,7 @@ issue. Each PR has its own tests.
   then stage.
 - **PR B, rank the changes** (PR #539, branch `531_gbComparisonSummary`,
   stacked on A). It answers "which LAs changed most?": decisions 6 and 7,
-  the `max_rel_change` columns, and the "Top changes" part of decision 9 with
+  the `max_relative_change` columns, and the "Top changes" part of decision 9 with
   its two config settings.
 
 #534 (the JSON writer) merged into `dev` on 2026-10-27, so A needs no other
