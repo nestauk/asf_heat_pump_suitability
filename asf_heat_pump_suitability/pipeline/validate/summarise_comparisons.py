@@ -126,9 +126,8 @@ SUMMARY_SCHEMA = {
         )
     ),
     "tolerance_warnings": pl.List(pl.String),
-    "n_json_files": pl.Int64,
     "json_path": pl.String,
-    "unused_json_paths": pl.List(pl.String),
+    "other_old_release_comparison_paths": pl.List(pl.String),
 }
 
 
@@ -248,8 +247,9 @@ def generate_list_dict_la_summary_rows(
         row = {
             "local_authority": local_authority,
             "stage": stage,
-            "n_json_files": len(stage_files),
-            "unused_json_paths": [file["path"] for file in stage_files[1:]],
+            "other_old_release_comparison_paths": [
+                file["path"] for file in stage_files[1:]
+            ],
         }
         if stage_files:
             newest = stage_files[0]
@@ -383,18 +383,20 @@ def generate_str_summary_markdown(
     ]
     lines += ["", "## Tolerance warnings", "", *(warnings or ["None."])]
 
-    unused_paths = [
-        f"- {path}" for paths in df_summary["unused_json_paths"] for path in paths
+    other_paths = [
+        f"- {path}"
+        for paths in df_summary["other_old_release_comparison_paths"]
+        for path in paths
     ]
     lines += [
         "",
-        "## JSON files not used",
+        "## Comparisons with another older release (not used)",
         "",
         "A stage has more than one JSON when the release was compared with more",
         "than one older release. The summary uses the JSON written last, and",
         "lists the others here.",
         "",
-        *(unused_paths or ["None: each LA and stage has one JSON or none."]),
+        *(other_paths or ["None: each LA and stage has one JSON or none."]),
     ]
     return "\n".join(lines) + "\n"
 

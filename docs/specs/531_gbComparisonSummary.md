@@ -111,8 +111,10 @@ records the design decisions and why we made them.
    JSON has no `uprn_churn`). A person reads the sorted list.
 
 8. **When there is more than one JSON for an LA and stage, the newest by
-   S3 write time is used.** The table has an `n_json_files` column, and the
-   markdown lists the files that were not used.
+   S3 write time is used.** The table lists the paths of the other JSONs in
+   `other_old_release_comparison_paths`, and so does the markdown. (Renamed
+   from `unused_json_paths` on 2026-12-09, and `n_json_files` removed, because
+   it was always the length of that list plus one.)
    _Rationale:_ a second JSON appears when a comparison is run again with a
    different old date. The last run is normally what the person wants. A
    rule that uses the latest old date is wrong when an earlier date was

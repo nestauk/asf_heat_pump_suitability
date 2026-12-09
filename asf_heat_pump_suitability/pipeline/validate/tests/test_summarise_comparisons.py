@@ -210,16 +210,14 @@ class TestGenerateListDictLaSummaryRows:
         ], "tech_counts should be kept as one nested cell with each tech's counts"
 
     def test_summary_uses_the_newest_of_two_json_files(self, df_summary):
-        """A second comparison JSON is counted and listed; the newest one is used."""
+        """A second comparison JSON is listed, and the newest one is used."""
         row = _get_dict_summary_row(
             df=df_summary, local_authority="east_lothian", stage="add_features"
         )
         assert (
-            row["n_json_files"],
             row["release_date_old"],
-            row["unused_json_paths"],
+            row["other_old_release_comparison_paths"],
         ) == (
-            2,
             "20261013",
             [f"{EAST_LOTHIAN_DIR}/add_features_east_lothian_20260907_vs_20261014.json"],
         ), "The comparison JSON written last should be used and the other one listed"
