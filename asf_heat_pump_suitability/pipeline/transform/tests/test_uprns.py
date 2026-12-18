@@ -1,8 +1,15 @@
 import pytest
+import numpy as np
 import geopandas as gpd
-from shapely.geometry import Polygon, Point
+from shapely.geometry import Polygon, Point, box
 from asf_heat_pump_suitability.pipeline.transform.uprns import (
+    filter_gdf_domestic_uprns,
     map_dict_uprns_to_building_id,
+)
+
+# Path of the commercial EPC loader where `filter_gdf_domestic_uprns` looks it up
+COMMERCIAL_EPC_LOADER = (
+    "asf_heat_pump_suitability.pipeline.transform.uprns.load_arr_valid_epc_uprns"
 )
 
 
@@ -318,3 +325,154 @@ class TestMapDictUPRNsBuildingToID:
 
         expected = {"P_equidistant_B2_B3": "B2"}
         assert results == expected
+
+
+class TestFilterGdfDomesticUprns:
+    """Tests for `filter_gdf_domestic_uprns`."""
+
+    @pytest.fixture(scope="class")
+    @classmethod
+    def epc_rule_gdfs(self):
+        """Create one UPRN for each case of the EPC rule, and 10 m x 10 m buildings.
+
+        Each building holds at most one UPRN, so it has 100 m2 per kept UPRN. This is
+        below config["constant"]["threshold"]["m2_per_predicted_UPRN"], so the
+        density rule removes no UPRN in this test.
+
+        Returns:
+            tuple: (uprn_gdf, buildings_gdf, non_residential_buildings_gdf). `uprn_gdf`
+            has a "case" column that names the case of each UPRN.
+        """
+        cases = [
+            # (case, UPRN, in a building, in a non-residential building)
+            ("ordinary building, no EPC", 1, True, False),
+            ("commercial EPC, domestic EPC", 2, True, False),
+            ("commercial EPC, no domestic EPC", 3, True, False),
+            ("non-residential building, domestic EPC", 4, True, True),
+            ("non-residential building, no EPC", 5, True, True),
+            ("outside all footprints, domestic EPC", 6, False, False),
+            ("outside all footprints, no EPC", 7, False, False),
+        ]
+        names, uprns, in_building, in_non_residential = zip(*cases)
+        # Cases are 100 m apart along x. Each point is at the centre of its square.
+        squares = [box(i * 100, 0, i * 100 + 10, 10) for i in range(len(cases))]
+        uprn_gdf = gpd.GeoDataFrame(
+            {"UPRN": np.array(uprns, dtype="int64"), "case": list(names)},
+            geometry=[square.centroid for square in squares],
+            crs="EPSG:27700",
+        )
+        buildings_gdf = gpd.GeoDataFrame(
+            {"ID": [f"B{i}" for i, flag in enumerate(in_building) if flag]},
+            geometry=[square for square, flag in zip(squares, in_building) if flag],
+            crs="EPSG:27700",
+        )
+        # Non-residential polygons are building footprints, so they are also in
+        # buildings_gdf
+        non_residential_buildings_gdf = gpd.GeoDataFrame(
+            geometry=[
+                square for square, flag in zip(squares, in_non_residential) if flag
+            ],
+            crs="EPSG:27700",
+        )
+
+        return uprn_gdf, buildings_gdf, non_residential_buildings_gdf
+
+    @pytest.fixture(scope="class")
+    @classmethod
+    def density_rule_gdfs(self):
+        """Create four 30 m x 30 m (900 m2) buildings with UPRNs strictly inside them.
+
+        The threshold is config["constant"]["threshold"]["m2_per_predicted_UPRN"]
+        (261.6 m2). A 900 m2 building is above it with 1 or 2 kept UPRNs and below it
+        with 9 kept UPRNs.
+
+        Returns:
+            tuple: (uprn_gdf, buildings_gdf). `uprn_gdf` has a "building" column with
+            the ID of the building that holds each UPRN.
+        """
+        # Number of UPRNs in each building. Buildings are 100 m apart along x.
+        n_uprns = {"B1": 1, "B2": 9, "B3": 2, "B4": 9}
+        # Points on a 3 x 3 grid, 5 m or more from each edge of the footprint
+        grid = [(dx, dy) for dy in (5, 15, 25) for dx in (5, 15, 25)]
+        uprns, building_ids, points = [], [], []
+        for i, (building_id, n) in enumerate(n_uprns.items()):
+            for j, (dx, dy) in enumerate(grid[:n]):
+                # UPRNs 101, 201 to 209, 301 to 302, 401 to 409
+                uprns.append((i + 1) * 100 + j + 1)
+                building_ids.append(building_id)
+                points.append(Point(i * 100 + dx, dy))
+
+        uprn_gdf = gpd.GeoDataFrame(
+            {"UPRN": np.array(uprns, dtype="int64"), "building": building_ids},
+            geometry=points,
+            crs="EPSG:27700",
+        )
+        buildings_gdf = gpd.GeoDataFrame(
+            {"ID": list(n_uprns)},
+            geometry=[box(i * 100, 0, i * 100 + 30, 30) for i in range(len(n_uprns))],
+            crs="EPSG:27700",
+        )
+
+        return uprn_gdf, buildings_gdf
+
+    def test_epc_rule(self, mocker, epc_rule_gdfs):
+        """Test a domestic EPC keeps a UPRN. Without one, a UPRN is kept only if it is
+        in a building, not in a non-residential building and not in the commercial EPC
+        register."""
+        mocker.patch(COMMERCIAL_EPC_LOADER, return_value=np.array([2, 3]))
+        uprn_gdf, buildings_gdf, non_residential_buildings_gdf = epc_rule_gdfs
+
+        result = filter_gdf_domestic_uprns(
+            uprn_gdf=uprn_gdf,
+            buildings_gdf=buildings_gdf,
+            non_residential_buildings_gdf=non_residential_buildings_gdf,
+            domestic_epc_uprns=np.array([2, 4, 6], dtype="int64"),
+        )
+
+        kept = dict(zip(uprn_gdf["case"], uprn_gdf["UPRN"].isin(result["UPRN"])))
+        expected = {
+            "ordinary building, no EPC": True,
+            "commercial EPC, domestic EPC": True,
+            "commercial EPC, no domestic EPC": False,
+            "non-residential building, domestic EPC": True,
+            "non-residential building, no EPC": False,
+            "outside all footprints, domestic EPC": True,
+            "outside all footprints, no EPC": False,
+        }
+        assert (
+            kept == expected
+        ), "a domestic EPC must keep a UPRN; without one, each other rule must remove it"
+
+    def test_density_rule(self, mocker, density_rule_gdfs):
+        """Test the UPRNs in a building with too much area per kept UPRN are removed,
+        unless the building holds a domestic EPC UPRN."""
+        mocker.patch(COMMERCIAL_EPC_LOADER, return_value=np.arange(401, 409))
+        uprn_gdf, buildings_gdf = density_rule_gdfs
+
+        result = filter_gdf_domestic_uprns(
+            uprn_gdf=uprn_gdf,
+            buildings_gdf=buildings_gdf,
+            # No non-residential buildings: an empty GeoDataFrame with the same CRS
+            non_residential_buildings_gdf=buildings_gdf.iloc[0:0],
+            domestic_epc_uprns=np.array([301], dtype="int64"),
+        )
+
+        kept = {
+            building: sorted(result.loc[result["building"] == building, "UPRN"])
+            for building in buildings_gdf["ID"]
+        }
+        expected = {
+            # 900 m2 per kept UPRN
+            "B1": [],
+            # 100 m2 per kept UPRN
+            "B2": list(range(201, 210)),
+            # 450 m2 per kept UPRN, but UPRN 301 has a domestic EPC
+            "B3": [301, 302],
+            # UPRNs 401 to 408 are commercial EPCs, so step 1 removes them. UPRN 409
+            # is the only kept UPRN: 900 m2 per kept UPRN.
+            "B4": [],
+        }
+        assert kept == expected, (
+            "a building above the threshold of m2 per kept UPRN must lose its UPRNs, "
+            "unless it holds a domestic EPC UPRN"
+        )
