@@ -106,10 +106,10 @@ Decisions:
 
 ## Verification
 
-- [ ] `uv run pytest asf_heat_pump_suitability/pipeline/transform/tests/test_uprns.py` passes.
-- [ ] Test 1 asserts the seven rows of the EPC rule table.
-- [ ] Test 2 asserts the four rows of the density rule table.
-- [ ] Each test fails when its rule is changed locally: remove the domestic EPC override in
+- [x] `uv run pytest asf_heat_pump_suitability/pipeline/transform/tests/test_uprns.py` passes.
+- [x] Test 1 asserts the seven rows of the EPC rule table.
+- [x] Test 2 asserts the four rows of the density rule table.
+- [x] Each test fails when its rule is changed locally: remove the domestic EPC override in
       step 1; remove the EPC protection in step 2; count all UPRNs in the building.
-- [ ] The tests read no data from S3.
-- [ ] The diff contains `test_uprns.py` and this spec only.
+- [x] The tests read no data from S3.
+- [x] The diff contains `test_uprns.py` and this spec only.
