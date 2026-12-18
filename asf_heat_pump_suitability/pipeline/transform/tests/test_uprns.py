@@ -338,6 +338,10 @@ class TestFilterGdfDomesticUprns:
         Each building holds at most one UPRN, so it has 100 m2 per kept UPRN. This is
         below config["constant"]["threshold"]["m2_per_predicted_UPRN"], so the
         density rule removes no UPRN in this test.
+
+        Returns:
+            tuple: (uprn_gdf, buildings_gdf, non_residential_buildings_gdf). `uprn_gdf`
+            has a "case" column that names the case of each UPRN.
         """
         cases = [
             # (case, UPRN, in a building, in a non-residential building)
@@ -381,6 +385,10 @@ class TestFilterGdfDomesticUprns:
         The threshold is config["constant"]["threshold"]["m2_per_predicted_UPRN"]
         (261.6 m2). A 900 m2 building is above it with 1 or 2 kept UPRNs and below it
         with 9 kept UPRNs.
+
+        Returns:
+            tuple: (uprn_gdf, buildings_gdf). `uprn_gdf` has a "building" column with
+            the ID of the building that holds each UPRN.
         """
         # Number of UPRNs in each building. Buildings are 100 m apart along x.
         n_uprns = {"B1": 1, "B2": 9, "B3": 2, "B4": 9}
@@ -409,7 +417,8 @@ class TestFilterGdfDomesticUprns:
 
     def test_epc_rule(self, mocker, epc_rule_gdfs):
         """Test a domestic EPC keeps a UPRN. Without one, a UPRN is kept only if it is
-        in a building, not in a non-residential building and not a commercial EPC."""
+        in a building, not in a non-residential building and not in the commercial EPC
+        register."""
         mocker.patch(COMMERCIAL_EPC_LOADER, return_value=np.array([2, 3]))
         uprn_gdf, buildings_gdf, non_residential_buildings_gdf = epc_rule_gdfs
 
