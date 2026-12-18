@@ -353,25 +353,25 @@ class TestFilterGdfDomesticUprns:
             ("outside all footprints, domestic EPC", 6, False, False),
             ("outside all footprints, no EPC", 7, False, False),
         ]
+        names, uprns, in_building, in_non_residential = zip(*cases)
         # Cases are 100 m apart along x. Each point is at the centre of its square.
         squares = [box(i * 100, 0, i * 100 + 10, 10) for i in range(len(cases))]
         uprn_gdf = gpd.GeoDataFrame(
-            {
-                "UPRN": np.array([case[1] for case in cases], dtype="int64"),
-                "case": [case[0] for case in cases],
-            },
+            {"UPRN": np.array(uprns, dtype="int64"), "case": list(names)},
             geometry=[square.centroid for square in squares],
             crs="EPSG:27700",
         )
         buildings_gdf = gpd.GeoDataFrame(
-            {"ID": [f"B{i}" for i, case in enumerate(cases) if case[2]]},
-            geometry=[square for square, case in zip(squares, cases) if case[2]],
+            {"ID": [f"B{i}" for i, flag in enumerate(in_building) if flag]},
+            geometry=[square for square, flag in zip(squares, in_building) if flag],
             crs="EPSG:27700",
         )
         # Non-residential polygons are building footprints, so they are also in
         # buildings_gdf
         non_residential_buildings_gdf = gpd.GeoDataFrame(
-            geometry=[square for square, case in zip(squares, cases) if case[3]],
+            geometry=[
+                square for square, flag in zip(squares, in_non_residential) if flag
+            ],
             crs="EPSG:27700",
         )
 
