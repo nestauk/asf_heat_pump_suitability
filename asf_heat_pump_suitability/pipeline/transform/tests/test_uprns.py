@@ -329,7 +329,18 @@ class TestMapDictUPRNsBuildingToID:
 
 
 class TestFilterGdfDomesticUprns:
-    """Tests for `filter_gdf_domestic_uprns`."""
+    """Tests for `filter_gdf_domestic_uprns`.
+
+    The function decides in two steps:
+
+    1. For each UPRN: keep it if it is in the domestic EPC register. Otherwise keep it
+       only if it is in a building, not in a non-residential building and not in the
+       commercial EPC register.
+    2. For each building: divide the footprint area by the number of UPRNs that step 1
+       kept in it ("m2 per kept UPRN", `m2_per_predicted_UPRN` in the config). If this is
+       above the config threshold, remove all UPRNs in the building, unless one of them
+       is in the domestic EPC register.
+    """
 
     @pytest.fixture(scope="class")
     @classmethod
@@ -390,25 +401,30 @@ class TestFilterGdfDomesticUprns:
     def density_rule_gdfs(self):
         """Create four 30 m x 30 m (900 m2) buildings with UPRNs strictly inside them.
 
-        The threshold is config["constant"]["threshold"]["m2_per_predicted_UPRN"]
-        (261.6 m2). A 900 m2 building is above it with 1 or 2 kept UPRNs and below it
-        with 9 kept UPRNs.
+        The config threshold is 261.6 m2 per kept UPRN. A 900 m2 building is above it
+        with 1 or 2 kept UPRNs (900 or 450 m2 each) and below it with 9 (100 m2 each).
+
+        The UPRN number is the building number, then the position in the building:
+        B1 holds 101, B2 holds 201 to 209, B3 holds 301 and 302, B4 holds 401 to 409.
 
         Returns:
             tuple: (uprn_gdf, buildings_gdf). `uprn_gdf` has a "building" column with
             the ID of the building that holds each UPRN.
         """
-        # Number of UPRNs in each building. Buildings are 100 m apart along x.
-        n_uprns = {"B1": 1, "B2": 9, "B3": 2, "B4": 9}
-        # Points on a 3 x 3 grid, 5 m or more from each edge of the footprint
-        grid = [(dx, dy) for dy in (5, 15, 25) for dx in (5, 15, 25)]
+        n_uprns_in_building = {"B1": 1, "B2": 9, "B3": 2, "B4": 9}
+        # Up to nine positions in a building: a 3 x 3 grid of points, each 5 m or more
+        # from the edges of the footprint
+        positions_in_building = [(x, y) for y in (5, 15, 25) for x in (5, 15, 25)]
+
         uprns, building_ids, points = [], [], []
-        for i, (building_id, n) in enumerate(n_uprns.items()):
-            for j, (dx, dy) in enumerate(grid[:n]):
-                # UPRNs 101, 201 to 209, 301 to 302, 401 to 409
-                uprns.append((i + 1) * 100 + j + 1)
+        for building_number, building_id in enumerate(n_uprns_in_building, start=1):
+            # Buildings are 100 m apart along x
+            building_x = (building_number - 1) * 100
+            n_uprns = n_uprns_in_building[building_id]
+            for position, (x, y) in enumerate(positions_in_building[:n_uprns], start=1):
+                uprns.append(building_number * 100 + position)
                 building_ids.append(building_id)
-                points.append(Point(i * 100 + dx, dy))
+                points.append(Point(building_x + x, y))
 
         uprn_gdf = gpd.GeoDataFrame(
             {"UPRN": np.array(uprns, dtype="int64"), "building": building_ids},
@@ -416,8 +432,8 @@ class TestFilterGdfDomesticUprns:
             crs="EPSG:27700",
         )
         buildings_gdf = gpd.GeoDataFrame(
-            {"ID": list(n_uprns)},
-            geometry=[box(i * 100, 0, i * 100 + 30, 30) for i in range(len(n_uprns))],
+            {"ID": list(n_uprns_in_building)},
+            geometry=[box(x, 0, x + 30, 30) for x in (0, 100, 200, 300)],
             crs="EPSG:27700",
         )
 
@@ -451,17 +467,22 @@ class TestFilterGdfDomesticUprns:
         ), "a domestic EPC must keep a UPRN; without one, each other rule must remove it"
 
     def test_density_rule(self, mocker, density_rule_gdfs):
-        """Test the UPRNs in a building with too much area per kept UPRN are removed,
-        unless the building holds a domestic EPC UPRN."""
-        mocker.patch(COMMERCIAL_EPC_LOADER, return_value=np.arange(401, 409))
+        """Test step 2: the UPRNs in a building with too much area per kept UPRN are
+        removed, unless the building holds a domestic EPC UPRN."""
         uprn_gdf, buildings_gdf = density_rule_gdfs
+        # Eight of the nine UPRNs in B4, so that step 1 keeps only UPRN 409
+        commercial_epc_uprns = np.array([401, 402, 403, 404, 405, 406, 407, 408])
+        # One of the two UPRNs in B3
+        domestic_epc_uprns = np.array([301], dtype="int64")
+        # The function loads the commercial EPC register from S3. Replace that load.
+        mocker.patch(COMMERCIAL_EPC_LOADER, return_value=commercial_epc_uprns)
 
         result = filter_gdf_domestic_uprns(
             uprn_gdf=uprn_gdf,
             buildings_gdf=buildings_gdf,
             # No non-residential buildings: an empty GeoDataFrame with the same CRS
             non_residential_buildings_gdf=buildings_gdf.iloc[0:0],
-            domestic_epc_uprns=np.array([301], dtype="int64"),
+            domestic_epc_uprns=domestic_epc_uprns,
         )
 
         kept = {
@@ -469,14 +490,15 @@ class TestFilterGdfDomesticUprns:
             for building in buildings_gdf["ID"]
         }
         expected = {
-            # 900 m2 per kept UPRN
+            # 1 kept UPRN: 900 m2 per kept UPRN, above the threshold
             "B1": [],
-            # 100 m2 per kept UPRN
-            "B2": list(range(201, 210)),
-            # 450 m2 per kept UPRN, but UPRN 301 has a domestic EPC
+            # 9 kept UPRNs: 100 m2 per kept UPRN, below the threshold
+            "B2": [201, 202, 203, 204, 205, 206, 207, 208, 209],
+            # 2 kept UPRNs: 450 m2 per kept UPRN, above the threshold, but UPRN 301 has
+            # a domestic EPC
             "B3": [301, 302],
-            # UPRNs 401 to 408 are commercial EPCs, so step 1 removes them. UPRN 409
-            # is the only kept UPRN: 900 m2 per kept UPRN.
+            # Step 1 removes UPRNs 401 to 408 (commercial EPC). 409 is the only kept
+            # UPRN: 900 m2 per kept UPRN, above the threshold.
             "B4": [],
         }
         assert kept == expected, (
