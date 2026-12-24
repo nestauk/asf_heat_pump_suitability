@@ -4,17 +4,21 @@ Unit tests for functions in compute_contextual_features.py
 
 import geopandas as gpd
 import numpy as np
+import polars as pl
 import pytest
 from shapely.geometry import Point
 
 from asf_heat_pump_suitability import config
 from asf_heat_pump_suitability.pipeline.run.compute_contextual_features import (
     create_json_contextual_features_metadata,
+    extend_df_contextual_features,
     extend_gdf_logic_trace,
 )
 
 TECH_TYPES = config["constant"]["tech_types"]
 COMMUNAL_ORIGIN = config["constant"]["communal_origin"]
+ANCHOR_LOAD_COL = f"within_{config['constant']['anchor_radius']}m_from_anchor_load"
+COASTLINE_COL = f"within_{config['constant']['coastline']['distance_from_coastline_threshold_m']}m_coastline"
 
 
 @pytest.fixture(scope="module")
@@ -62,6 +66,151 @@ def clusters_gdf():
         geometry=[Point(400000 + i, 400000) for i in range(len(rows))],
         crs="EPSG:27700",
     )
+
+
+class TestExtendDfContextualFeatures:
+    """Tests for `extend_df_contextual_features`."""
+
+    @pytest.fixture(scope="class")
+    def clusters_df(self):
+        """One row for each cluster, with each value of the anchor load flag."""
+        return pl.DataFrame(
+            {"cluster_id": ["C1", "C2", "C3"], ANCHOR_LOAD_COL: [True, False, None]}
+        )
+
+    @pytest.fixture(scope="class")
+    def uprns_df(self):
+        """Seven UPRNs in three clusters, with the dtypes and text of the real UPRN output.
+
+        C1 has known and null values, C2 has nulls in most columns, and C3 has one UPRN
+        with no nulls.
+        """
+        return pl.DataFrame(
+            {
+                "UPRN": [1, 2, 3, 4, 5, 6, 7],
+                "cluster_id": ["C1", "C1", "C1", "C1", "C2", "C2", "C3"],
+                "in_listed_building": [True, False, False, False, False, False, False],
+                "has_solar_pv": [True, False, None, None, None, None, True],
+                # C1 has a null and no `True`
+                "off_gas": [False, False, False, None, False, False, True],
+                "ENERGY_CONSUMPTION_CURRENT": [100, 200, None, 400, None, None, 150],
+                "max_contiguous_outdoor_space_area_m2": [10, None, 20, 60]
+                + [None, None, 50],
+                COASTLINE_COL: [True, False, False, False, False, False, True],
+                "in_protected_area": [False, False, False, False, True, False, False],
+                "ATTACHMENT": ["Mid-Terrace", "Mid-Terrace", "Flat", None]
+                + [None, None, "Detached"],
+                "TENURE": ["owner-occupied", "rental (social)", None, None]
+                + [None, None, "rental (private)"],
+                # C1 has the same rating in upper case and lower case
+                "CURRENT_ENERGY_RATING": ["D", "d", None, None, None, None, "C"],
+            },
+            schema_overrides={
+                "ENERGY_CONSUMPTION_CURRENT": pl.Float32,
+                "max_contiguous_outdoor_space_area_m2": pl.Float64,
+            },
+        )
+
+    @pytest.fixture(scope="class")
+    def features(self, clusters_df, uprns_df):
+        """Run the function once and give one dict of column values for each cluster ID."""
+        result_df = extend_df_contextual_features(
+            clusters_df=clusters_df, uprns_df=uprns_df
+        )
+        return {row["cluster_id"]: row for row in result_df.to_dicts()}
+
+    def test_null_flags_are_counted_as_missing(self, features):
+        """Flag counts ignore nulls, and a second column counts the nulls."""
+        expected_true_counts = {
+            "n_uprns_solar_pv": {"C1": 1, "C2": 0, "C3": 1},
+            "n_uprns_off_gas": {"C1": 0, "C2": 0, "C3": 1},
+        }
+        for col, expected in expected_true_counts.items():
+            counts = {cluster: row[col] for cluster, row in features.items()}
+            assert (
+                counts == expected
+            ), f"`{col}` must count only `True` flags, and be 0 (not null) when there are none"
+        expected_missing_counts = {
+            "n_uprns_missing_solar_pv_flag": {"C1": 2, "C2": 2, "C3": 0},
+            "n_uprns_missing_off_gas_flag": {"C1": 1, "C2": 0, "C3": 0},
+        }
+        for col, expected in expected_missing_counts.items():
+            counts = {cluster: row[col] for cluster, row in features.items()}
+            assert counts == expected, f"`{col}` must count each null flag"
+
+    def test_unknown_categories_go_to_one_column(self, features):
+        """Null categories go to `*_unknown`, and the case of the text has no effect."""
+        c1 = features["C1"]
+        tenure_counts = {k: v for k, v in c1.items() if k.startswith("tenure_")}
+        assert tenure_counts == {
+            "tenure_owner_occupied": 1,
+            "tenure_rental_(social)": 1,
+            "tenure_rental_(private)": 0,
+            "tenure_unknown": 2,
+        }, "null tenures must go to `tenure_unknown`, and each known tenure to its own column"
+        assert (
+            c1["current_energy_rating_d"] == 2
+        ), "ratings `D` and `d` must go to the same column"
+        for cluster, n_uprns in {"C1": 4, "C2": 2, "C3": 1}.items():
+            row = features[cluster]
+            assert row["n_UPRNs"] == n_uprns, f"{cluster} must count all its UPRNs"
+            for prefix in ["attachment_", "tenure_", "current_energy_rating_"]:
+                total = sum(v for k, v in row.items() if k.startswith(prefix))
+                assert (
+                    total == n_uprns
+                ), f"the `{prefix}*` counts of {cluster} must include each UPRN one time"
+
+    def test_labels_are_yes_no_unknown(self, features):
+        """One `True` UPRN makes an area label "Yes"; a null anchor load flag gives "Unknown"."""
+        expected_labels = {
+            COASTLINE_COL: {"C1": "Yes", "C2": "No", "C3": "Yes"},
+            "in_protected_area": {"C1": "No", "C2": "Yes", "C3": "No"},
+            ANCHOR_LOAD_COL: {"C1": "Yes", "C2": "No", "C3": "Unknown"},
+        }
+        for col, expected in expected_labels.items():
+            labels = {cluster: row[col] for cluster, row in features.items()}
+            assert (
+                labels == expected
+            ), f"`{col}` must show the correct label for each cluster"
+
+    def test_percentages_and_medians_agree_with_counts(self, features):
+        """Percentages use all UPRNs in the cluster, and medians ignore nulls."""
+        c1_percentages = {
+            k: v for k, v in features["C1"].items() if k.startswith("perc_")
+        }
+        # C1 has 4 UPRNs, so each UPRN is 25%
+        assert c1_percentages == pytest.approx(
+            {
+                "perc_tenure_owner_occupied": 25,
+                "perc_tenure_rental_(social)": 25,
+                "perc_tenure_rental_(private)": 0,
+                "perc_tenure_unknown": 50,
+                "perc_uprns_solar_pv": 25,
+                "perc_uprns_missing_solar_pv_flag": 50,
+                "perc_uprns_off_gas": 0,
+                "perc_uprns_missing_off_gas_flag": 25,
+            }
+        ), "each percentage must be the count divided by all 4 UPRNs in C1"
+        for cluster, row in features.items():
+            total = sum(v for k, v in row.items() if k.startswith("perc_tenure_"))
+            assert total == pytest.approx(
+                100
+            ), f"the tenure percentages of {cluster} must sum to 100"
+
+        # The nulls in C1 would change these medians if the function read them as 0
+        expected_medians = {
+            "median_estimated_energy_consumption_12_months_kwh_per_m2": {
+                "C1": 200,
+                "C2": None,
+                "C3": 150,
+            },
+            "median_outdoor_space_m2": {"C1": 20, "C2": None, "C3": 50},
+        }
+        for col, expected in expected_medians.items():
+            medians = {cluster: row[col] for cluster, row in features.items()}
+            assert (
+                medians == expected
+            ), f"`{col}` must ignore nulls, and be null when all values are null"
 
 
 class TestExtendGdfLogicTrace:
