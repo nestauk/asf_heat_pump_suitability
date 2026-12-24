@@ -1,5 +1,6 @@
 import pytest
 import numpy as np
+import pandas as pd
 import geopandas as gpd
 from shapely.geometry import Polygon, Point, box
 from asf_heat_pump_suitability.pipeline.transform.uprns import (
@@ -333,47 +334,54 @@ class TestFilterGdfDomesticUprns:
     @pytest.fixture(scope="class")
     @classmethod
     def epc_rule_gdfs(self):
-        """Create one UPRN for each case of the EPC rule, and 10 m x 10 m buildings.
+        """Create one UPRN for each case of step 1, and 10 m x 10 m buildings.
 
-        Each building holds at most one UPRN, so it has 100 m2 per kept UPRN. This is
-        below config["constant"]["threshold"]["m2_per_predicted_UPRN"], so the
-        density rule removes no UPRN in this test.
+        Each building holds one UPRN, so it has 100 m2 per kept UPRN. This is below the
+        config threshold, so step 2 removes no UPRN in this test.
 
         Returns:
             tuple: (uprn_gdf, buildings_gdf, non_residential_buildings_gdf). `uprn_gdf`
-            has a "case" column that names the case of each UPRN.
+            has all the columns of the cases table below.
         """
-        cases = [
-            # (case, UPRN, in a building, in a non-residential building)
-            ("ordinary building, no EPC", 1, True, False),
-            ("commercial EPC, domestic EPC", 2, True, False),
-            ("commercial EPC, no domestic EPC", 3, True, False),
-            ("non-residential building, domestic EPC", 4, True, True),
-            ("non-residential building, no EPC", 5, True, True),
-            ("outside all footprints, domestic EPC", 6, False, False),
-            ("outside all footprints, no EPC", 7, False, False),
-        ]
-        names, uprns, in_building, in_non_residential = zip(*cases)
-        # Cases are 100 m apart along x. Each point is at the centre of its square.
-        squares = [box(i * 100, 0, i * 100 + 10, 10) for i in range(len(cases))]
-        uprn_gdf = gpd.GeoDataFrame(
-            {"UPRN": np.array(uprns, dtype="int64"), "case": list(names)},
-            geometry=[square.centroid for square in squares],
+        # One row per case. `expected_kept` is what the function must do with the UPRN.
+        cases = pd.DataFrame(
+            [
+                ("ordinary building, no EPC", 1, True, False, False, False, True),
+                ("commercial EPC, domestic EPC", 2, True, False, True, True, True),
+                ("commercial EPC, no domestic EPC", 3, True, False, True, False, False),
+                ("non-residential, domestic EPC", 4, True, True, False, True, True),
+                ("non-residential, no EPC", 5, True, True, False, False, False),
+                ("outside buildings, domestic EPC", 6, False, False, False, True, True),
+                ("outside buildings, no EPC", 7, False, False, False, False, False),
+            ],
+            columns=[
+                "case",
+                "UPRN",
+                "in_building",
+                "in_non_residential_building",
+                "commercial_epc",
+                "domestic_epc",
+                "expected_kept",
+            ],
+        )
+        # One 10 m x 10 m square per case, 100 m apart along x. Each UPRN is the point
+        # at the centre of its square.
+        squares = gpd.GeoSeries(
+            [box(i * 100, 0, i * 100 + 10, 10) for i in range(len(cases))],
             crs="EPSG:27700",
         )
+        uprn_gdf = gpd.GeoDataFrame(cases, geometry=squares.centroid)
+
+        # A square becomes a building footprint only if its case is "in a building".
+        # The two "outside buildings" cases are a point with no footprint around it.
         buildings_gdf = gpd.GeoDataFrame(
-            {"ID": [f"B{i}" for i, flag in enumerate(in_building) if flag]},
-            geometry=[square for square, flag in zip(squares, in_building) if flag],
-            crs="EPSG:27700",
-        )
+            {"ID": "building_of_UPRN_" + cases["UPRN"].astype(str)}, geometry=squares
+        )[cases["in_building"]]
         # Non-residential polygons are building footprints, so they are also in
         # buildings_gdf
-        non_residential_buildings_gdf = gpd.GeoDataFrame(
-            geometry=[
-                square for square, flag in zip(squares, in_non_residential) if flag
-            ],
-            crs="EPSG:27700",
-        )
+        non_residential_buildings_gdf = gpd.GeoDataFrame(geometry=squares)[
+            cases["in_non_residential_building"]
+        ]
 
         return uprn_gdf, buildings_gdf, non_residential_buildings_gdf
 
@@ -416,29 +424,28 @@ class TestFilterGdfDomesticUprns:
         return uprn_gdf, buildings_gdf
 
     def test_epc_rule(self, mocker, epc_rule_gdfs):
-        """Test a domestic EPC keeps a UPRN. Without one, a UPRN is kept only if it is
-        in a building, not in a non-residential building and not in the commercial EPC
-        register."""
-        mocker.patch(COMMERCIAL_EPC_LOADER, return_value=np.array([2, 3]))
+        """Test step 1: a domestic EPC keeps a UPRN. Without one, a UPRN is kept only
+        if it is in a building, not in a non-residential building and not in the
+        commercial EPC register."""
         uprn_gdf, buildings_gdf, non_residential_buildings_gdf = epc_rule_gdfs
+        # The function loads the commercial EPC register from S3. Replace that load, so
+        # that it gets the commercial EPC UPRNs of the cases table.
+        mocker.patch(
+            COMMERCIAL_EPC_LOADER,
+            return_value=uprn_gdf.loc[uprn_gdf["commercial_epc"], "UPRN"].to_numpy(),
+        )
 
         result = filter_gdf_domestic_uprns(
             uprn_gdf=uprn_gdf,
             buildings_gdf=buildings_gdf,
             non_residential_buildings_gdf=non_residential_buildings_gdf,
-            domestic_epc_uprns=np.array([2, 4, 6], dtype="int64"),
+            domestic_epc_uprns=uprn_gdf.loc[
+                uprn_gdf["domestic_epc"], "UPRN"
+            ].to_numpy(),
         )
 
         kept = dict(zip(uprn_gdf["case"], uprn_gdf["UPRN"].isin(result["UPRN"])))
-        expected = {
-            "ordinary building, no EPC": True,
-            "commercial EPC, domestic EPC": True,
-            "commercial EPC, no domestic EPC": False,
-            "non-residential building, domestic EPC": True,
-            "non-residential building, no EPC": False,
-            "outside all footprints, domestic EPC": True,
-            "outside all footprints, no EPC": False,
-        }
+        expected = dict(zip(uprn_gdf["case"], uprn_gdf["expected_kept"]))
         assert (
             kept == expected
         ), "a domestic EPC must keep a UPRN; without one, each other rule must remove it"
