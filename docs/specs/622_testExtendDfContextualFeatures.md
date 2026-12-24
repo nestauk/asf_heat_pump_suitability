@@ -36,12 +36,12 @@ Decisions:
 
 ### Tests
 
-| Test                                             | What it pins                                                                                                                                                              |
-| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `test_null_flags_are_counted_as_missing`         | The solar PV and off-gas counts ignore nulls, and the missing counts equal the number of nulls. A cluster with nulls and no `True` gives a count of 0, not null.          |
-| `test_unknown_categories_go_to_one_column`       | Null and the text `NULL` go to `*_unknown`. The counts of each category sum to `n_UPRNs`.                                                                                 |
-| `test_labels_are_yes_no_unknown`                 | Coastline and protected area: "Yes" when one UPRN is `True`, "No" when none is. Anchor load: "Yes", "No", and "Unknown" for null.                                         |
-| `test_percentages_and_medians_agree_with_counts` | Each `perc_*` value equals its count divided by `n_UPRNs`, times 100. The `perc_tenure_*` values sum to 100. A median ignores nulls and is null when all values are null. |
+| Test                                             | What it pins                                                                                                                                                                                                                              |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `test_null_flags_are_counted_as_missing`         | The listed building, solar PV, off-gas, protected area and coastline counts include only `True`. For solar PV and off-gas, the missing counts equal the number of nulls. A cluster with nulls and no `True` gives a count of 0, not null. |
+| `test_unknown_categories_go_to_one_column`       | Null and the text `NULL` go to `*_unknown`. The counts of each category sum to `n_UPRNs`.                                                                                                                                                 |
+| `test_labels_are_yes_no_unknown`                 | Coastline and protected area: "Yes" when one UPRN is `True`, "No" when none is. Anchor load: "Yes", "No", and "Unknown" for null.                                                                                                         |
+| `test_percentages_and_medians_agree_with_counts` | Each `perc_*` value equals its count divided by `n_UPRNs`, times 100. The `perc_tenure_*` values sum to 100. A median ignores nulls and is null when all values are null.                                                                 |
 
 ### Fixture
 

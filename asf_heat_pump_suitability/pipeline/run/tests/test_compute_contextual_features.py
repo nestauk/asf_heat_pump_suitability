@@ -122,8 +122,11 @@ class TestExtendDfContextualFeatures:
     def test_null_flags_are_counted_as_missing(self, features):
         """Flag counts ignore nulls, and a second column counts the nulls."""
         expected_true_counts = {
+            "n_uprns_in_listed_building": {"C1": 1, "C2": 0, "C3": 0},
             "n_uprns_solar_pv": {"C1": 1, "C2": 0, "C3": 1},
             "n_uprns_off_gas": {"C1": 0, "C2": 0, "C3": 1},
+            "n_uprns_in_protected_area": {"C1": 0, "C2": 1, "C3": 0},
+            "n_uprns_within_1500m_of_coastline": {"C1": 1, "C2": 0, "C3": 1},
         }
         for col, expected in expected_true_counts.items():
             counts = {cluster: row[col] for cluster, row in features.items()}
