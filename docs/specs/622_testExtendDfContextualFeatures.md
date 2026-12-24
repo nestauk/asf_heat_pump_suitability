@@ -1,8 +1,8 @@
 ---
 title: Tests for extend_df_contextual_features
-status: draft
+status: in-review
 github_issue: https://github.com/nestauk/asf_heat_pump_suitability/issues/622
-pr:
+pr: https://github.com/nestauk/asf_heat_pump_suitability/pull/623
 asana: https://app.asana.com/1/5571817120120/project/1219303190873190/task/1221230014858699
 created: 2026-12-18
 ---
