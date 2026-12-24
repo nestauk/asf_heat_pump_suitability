@@ -337,9 +337,9 @@ class TestFilterGdfDomesticUprns:
        only if it is in a building, not in a non-residential building and not in the
        commercial EPC register.
     2. For each building: divide the footprint area by the number of UPRNs that step 1
-       kept in it ("m2 per kept UPRN", `m2_per_predicted_UPRN` in the config). If this is
-       above the config threshold, remove all UPRNs in the building, unless one of them
-       is in the domestic EPC register.
+       kept in it. This is the "m2 per kept UPRN" (`m2_per_predicted_UPRN` in the
+       config). If it is above the config threshold, remove all UPRNs in the building,
+       unless one of them is in the domestic EPC register.
     """
 
     @pytest.fixture(scope="class")
@@ -347,8 +347,8 @@ class TestFilterGdfDomesticUprns:
     def epc_rule_gdfs(self):
         """Create one UPRN for each case of step 1, and 10 m x 10 m buildings.
 
-        Each building holds one UPRN, so it has 100 m2 per kept UPRN. This is below the
-        config threshold, so step 2 removes no UPRN in this test.
+        Each building is 100 m2 and holds one UPRN, so it has at most 100 m2 per kept
+        UPRN. This is below the config threshold, so step 2 removes no UPRN here.
 
         Returns:
             tuple: (uprn_gdf, buildings_gdf, non_residential_buildings_gdf). `uprn_gdf`
@@ -471,7 +471,7 @@ class TestFilterGdfDomesticUprns:
         # Eight of the nine UPRNs in B4, so that step 1 keeps only UPRN 409
         commercial_epc_uprns = np.array([401, 402, 403, 404, 405, 406, 407, 408])
         # One of the two UPRNs in B3
-        domestic_epc_uprns = np.array([301], dtype="int64")
+        domestic_epc_uprns = np.array([301])
         # The function loads the commercial EPC register from S3. Replace that load.
         mocker.patch(COMMERCIAL_EPC_LOADER, return_value=commercial_epc_uprns)
 
