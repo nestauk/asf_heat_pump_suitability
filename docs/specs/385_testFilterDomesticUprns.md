@@ -28,7 +28,9 @@ Acceptance criteria are in the issue.
 ## Proposal
 
 Add one test class, `TestFilterGdfDomesticUprns`, to
-`pipeline/transform/tests/test_uprns.py`, with two tests. Target size: about 150 lines.
+`pipeline/transform/tests/test_uprns.py`, with two tests. The first version was about 150 lines. A readability review then put
+the cases of test 1 in one table and added docstrings and comments, so the test file diff
+is now about 190 lines. The tested cases did not change.
 
 **Test 1, the EPC rule (step 1).** Rows:
 
