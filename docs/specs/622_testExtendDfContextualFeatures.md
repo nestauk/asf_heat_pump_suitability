@@ -13,13 +13,13 @@ created: 2026-12-18
 
 Null values are the usual input, not an edge case. In Plymouth (release 20261030), 66% of UPRNs have no `has_solar_pv` value and 45% have no `TENURE` value. The function has a different null rule for each kind of column:
 
-| Kind of column            | Columns                                         | Null rule                                                                   |
-| ------------------------- | ----------------------------------------------- | --------------------------------------------------------------------------- |
-| Flag with a missing count | `in_listed_building`, `has_solar_pv`, `off_gas` | The count ignores nulls. A second column counts the nulls.                  |
-| Flag as a label           | `within_1500m_coastline`, `in_protected_area`   | "Unknown" only if all UPRNs are null. "Yes" if one is `True`. If not, "No". |
-| Cluster-level label       | `within_50m_from_anchor_load`                   | Null gives "Unknown".                                                       |
-| Category                  | `ATTACHMENT`, `TENURE`, `CURRENT_ENERGY_RATING` | Null, `""`, `"null"` and `"unknown"` go to one `*_unknown` count column.    |
-| Median                    | energy consumption, outdoor space               | Ignores nulls. Null if all values are null.                                 |
+| Kind of column            | Columns                                         | Null rule                                                                                      |
+| ------------------------- | ----------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Flag with a missing count | `in_listed_building`, `has_solar_pv`, `off_gas` | The count ignores nulls. A second column counts the nulls.                                     |
+| Flag as a label           | `within_1500m_coastline`, `in_protected_area`   | "Unknown" only if all UPRNs are null. "Yes" if one is `True`. If not, "No".                    |
+| Cluster-level label       | `within_50m_from_anchor_load`                   | Null gives "Unknown".                                                                          |
+| Category                  | `ATTACHMENT`, `TENURE`, `CURRENT_ENERGY_RATING` | Null, `""`, `"null"` (upper or lower case) and `"unknown"` go to one `*_unknown` count column. |
+| Median                    | energy consumption, outdoor space               | Ignores nulls. Null if all values are null.                                                    |
 
 A change to one of these rules gives wrong numbers in the tool and no error.
 
@@ -39,7 +39,7 @@ Decisions:
 | Test                                             | What it pins                                                                                                                                                              |
 | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `test_null_flags_are_counted_as_missing`         | The solar PV and off-gas counts ignore nulls, and the missing counts equal the number of nulls. A cluster with nulls and no `True` gives a count of 0, not null.          |
-| `test_unknown_categories_go_to_one_column`       | Null goes to `*_unknown`. Text with different case goes to one column. The counts of each category sum to `n_UPRNs`.                                                      |
+| `test_unknown_categories_go_to_one_column`       | Null and the text `NULL` go to `*_unknown`. The counts of each category sum to `n_UPRNs`.                                                                                 |
 | `test_labels_are_yes_no_unknown`                 | Coastline and protected area: "Yes" when one UPRN is `True`, "No" when none is. Anchor load: "Yes", "No", and "Unknown" for null.                                         |
 | `test_percentages_and_medians_agree_with_counts` | Each `perc_*` value equals its count divided by `n_UPRNs`, times 100. The `perc_tenure_*` values sum to 100. A median ignores nulls and is null when all values are null. |
 
@@ -47,11 +47,11 @@ Decisions:
 
 `clusters_df` has one row for each cluster, with `cluster_id` and `within_50m_from_anchor_load`. `uprns_df` has seven UPRN rows. The dtypes agree with the real output (`UPRN` Int64, Boolean flags, String categories), and the category text uses real values such as `Mid-Terrace` and `rental (social)`.
 
-| Cluster         | UPRNs | Design                                                                                                                                                                                                                                                                                   | Anchor load |
-| --------------- | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
-| C1, mixed       | 4     | Solar PV: `True`, `False`, null, null. Off-gas: three `False`, one null (nulls and no `True`). Tenure: two known values, two null. Energy rating: `D` and `d`, two null. Energy consumption: 100, 200, null, 400 (median 200). One UPRN near the coastline. No UPRN in a protected area. | `True`      |
-| C2, all unknown | 2     | Solar PV, categories, energy consumption and outdoor space are all null. Coastline `False`. One UPRN in a protected area.                                                                                                                                                                | `False`     |
-| C3, one UPRN    | 1     | All values known.                                                                                                                                                                                                                                                                        | null        |
+| Cluster         | UPRNs | Design                                                                                                                                                                                                                                                                                            | Anchor load |
+| --------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| C1, mixed       | 4     | Solar PV: `True`, `False`, null, null. Off-gas: three `False`, one null (nulls and no `True`). Tenure: two known values, two null. Energy rating: `D`, the text `NULL`, two null. Energy consumption: 100, 200, null, 400 (median 200). One UPRN near the coastline. No UPRN in a protected area. | `True`      |
+| C2, all unknown | 2     | Solar PV, categories, energy consumption and outdoor space are all null. Coastline `False`. One UPRN in a protected area.                                                                                                                                                                         | `False`     |
+| C3, one UPRN    | 1     | All values known.                                                                                                                                                                                                                                                                                 | null        |
 
 ### Candidate tests
 
@@ -64,7 +64,8 @@ Frequencies are from release 20261030: 350 councils, 1,558,644 clusters.
 | Solar PV flag, all null                                   | 278,584 clusters (18%), 350 councils              | Tested                                                                                 |
 | Off-gas flag, some UPRNs null                             | 1,193 clusters, 306 councils                      | Tested                                                                                 |
 | Null category value                                       | 45% of Plymouth UPRNs (tenure)                    | Tested                                                                                 |
-| Category text with capital letters                        | All councils                                      | Tested                                                                                 |
+| Energy rating is the text `NULL`                          | 50 UPRNs, 20 councils                             | Tested                                                                                 |
+| Same category value in two spellings (`D` and `d`)        | 0 councils                                        | Not tested. Does not occur.                                                            |
 | Anchor-load label "Unknown"                               | 28,279 clusters (1.8%), 350 councils              | Tested                                                                                 |
 | Coastline and protected area "Yes" and "No"               | All councils                                      | Tested                                                                                 |
 | Percentages agree with counts                             | All clusters                                      | Tested                                                                                 |
@@ -75,7 +76,7 @@ Frequencies are from release 20261030: 350 councils, 1,558,644 clusters.
 | Coastline or protected area "Unknown"                     | 0 clusters                                        | Not tested. Does not occur.                                                            |
 | Coastline or protected area, nulls and `False` gives "No" | 0 (Plymouth has no null values)                   | Not tested. Does not occur.                                                            |
 | Listed-building flag null                                 | 0 clusters                                        | Not tested. Does not occur.                                                            |
-| Category text `""`, `"null"` or with spaces               | Not found in Plymouth                             | Not tested.                                                                            |
+| Category text `""` or with spaces                         | `""`: 1 UPRN. Spaces: 0                           | Not tested.                                                                            |
 | UPRN with a null `cluster_id` drops out                   | Counted in each comparison report (#519)          | Not tested here.                                                                       |
 | Cluster with no UPRNs gets null in all columns            | The caller removes these clusters                 | Not tested here.                                                                       |
 

@@ -102,8 +102,8 @@ class TestExtendDfContextualFeatures:
                 + [None, None, "Detached"],
                 "TENURE": ["owner-occupied", "rental (social)", None, None]
                 + [None, None, "rental (private)"],
-                # C1 has the same rating in upper case and lower case
-                "CURRENT_ENERGY_RATING": ["D", "d", None, None, None, None, "C"],
+                # A few real EPC records have the text "NULL" as the rating
+                "CURRENT_ENERGY_RATING": ["D", "NULL", None, None, None, None, "C"],
             },
             schema_overrides={
                 "ENERGY_CONSUMPTION_CURRENT": pl.Float32,
@@ -139,7 +139,7 @@ class TestExtendDfContextualFeatures:
             assert counts == expected, f"`{col}` must count each null flag"
 
     def test_unknown_categories_go_to_one_column(self, features):
-        """Null categories go to `*_unknown`, and the case of the text has no effect."""
+        """Null categories and the text "NULL" go to `*_unknown`."""
         c1 = features["C1"]
         tenure_counts = {k: v for k, v in c1.items() if k.startswith("tenure_")}
         assert tenure_counts == {
@@ -149,8 +149,8 @@ class TestExtendDfContextualFeatures:
             "tenure_unknown": 2,
         }, "null tenures must go to `tenure_unknown`, and each known tenure to its own column"
         assert (
-            c1["current_energy_rating_d"] == 2
-        ), "ratings `D` and `d` must go to the same column"
+            c1["current_energy_rating_unknown"] == 3
+        ), "the text `NULL` must go to `current_energy_rating_unknown` with the null ratings"
         for cluster, n_uprns in {"C1": 4, "C2": 2, "C3": 1}.items():
             row = features[cluster]
             assert row["n_UPRNs"] == n_uprns, f"{cluster} must count all its UPRNs"
