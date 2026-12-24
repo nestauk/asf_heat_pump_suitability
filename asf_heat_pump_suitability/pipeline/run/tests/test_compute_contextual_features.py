@@ -107,6 +107,7 @@ class TestExtendDfContextualFeatures:
                 # A few real EPC records have the text "NULL" as the rating
                 "CURRENT_ENERGY_RATING": ["D", "NULL", None, None, None, None, "C"],
             },
+            # Polars would read these whole numbers as integers, but the real output has decimals
             schema_overrides={
                 "ENERGY_CONSUMPTION_CURRENT": pl.Float32,
                 "max_contiguous_outdoor_space_area_m2": pl.Float64,
