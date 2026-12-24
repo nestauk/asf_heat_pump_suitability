@@ -85,6 +85,8 @@ class TestExtendDfContextualFeatures:
         C1 has known and null values, C2 has nulls in most columns, and C3 has one UPRN
         with no nulls.
         """
+        # Values are in cluster order: four for C1, two for C2, one for C3. Long lists are
+        # split after C1.
         return pl.DataFrame(
             {
                 "UPRN": [1, 2, 3, 4, 5, 6, 7],
@@ -113,7 +115,7 @@ class TestExtendDfContextualFeatures:
 
     @pytest.fixture(scope="class")
     def features(self, clusters_df, uprns_df):
-        """Run the function once and give one dict of column values for each cluster ID."""
+        """Run the function once and return each cluster's row as a dict, keyed by cluster ID."""
         result_df = extend_df_contextual_features(
             clusters_df=clusters_df, uprns_df=uprns_df
         )
@@ -133,6 +135,7 @@ class TestExtendDfContextualFeatures:
             assert (
                 counts == expected
             ), f"`{col}` must count only `True` flags, and be 0 (not null) when there are none"
+
         expected_missing_counts = {
             "n_uprns_missing_solar_pv_flag": {"C1": 2, "C2": 2, "C3": 0},
             "n_uprns_missing_off_gas_flag": {"C1": 1, "C2": 0, "C3": 0},
@@ -142,26 +145,32 @@ class TestExtendDfContextualFeatures:
             assert counts == expected, f"`{col}` must count each null flag"
 
     def test_unknown_categories_go_to_one_column(self, features):
-        """Null categories and the text "NULL" go to `*_unknown`."""
+        """Null categories and the text "NULL" go to `*_unknown`. Each category's counts add up to `n_UPRNs`."""
         c1 = features["C1"]
-        tenure_counts = {k: v for k, v in c1.items() if k.startswith("tenure_")}
+        tenure_counts = {
+            col: value for col, value in c1.items() if col.startswith("tenure_")
+        }
         assert tenure_counts == {
             "tenure_owner_occupied": 1,
             "tenure_rental_(social)": 1,
             "tenure_rental_(private)": 0,
             "tenure_unknown": 2,
         }, "null tenures must go to `tenure_unknown`, and each known tenure to its own column"
+
         assert (
             c1["current_energy_rating_unknown"] == 3
         ), "the text `NULL` must go to `current_energy_rating_unknown` with the null ratings"
+
         for cluster, n_uprns in {"C1": 4, "C2": 2, "C3": 1}.items():
             row = features[cluster]
             assert row["n_UPRNs"] == n_uprns, f"{cluster} must count all its UPRNs"
             for prefix in ["attachment_", "tenure_", "current_energy_rating_"]:
-                total = sum(v for k, v in row.items() if k.startswith(prefix))
+                total = sum(
+                    value for col, value in row.items() if col.startswith(prefix)
+                )
                 assert (
                     total == n_uprns
-                ), f"the `{prefix}*` counts of {cluster} must include each UPRN one time"
+                ), f"the `{prefix}*` counts of {cluster} must add up to its number of UPRNs"
 
     def test_labels_are_yes_no_unknown(self, features):
         """One `True` UPRN makes an area label "Yes"; a null anchor load flag gives "Unknown"."""
@@ -179,7 +188,9 @@ class TestExtendDfContextualFeatures:
     def test_percentages_and_medians_agree_with_counts(self, features):
         """Percentages use all UPRNs in the cluster, and medians ignore nulls."""
         c1_percentages = {
-            k: v for k, v in features["C1"].items() if k.startswith("perc_")
+            col: value
+            for col, value in features["C1"].items()
+            if col.startswith("perc_")
         }
         # C1 has 4 UPRNs, so each UPRN is 25%
         assert c1_percentages == pytest.approx(
@@ -195,7 +206,9 @@ class TestExtendDfContextualFeatures:
             }
         ), "each percentage must be the count divided by all 4 UPRNs in C1"
         for cluster, row in features.items():
-            total = sum(v for k, v in row.items() if k.startswith("perc_tenure_"))
+            total = sum(
+                value for col, value in row.items() if col.startswith("perc_tenure_")
+            )
             assert total == pytest.approx(
                 100
             ), f"the tenure percentages of {cluster} must sum to 100"

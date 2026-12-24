@@ -25,7 +25,7 @@ A change to one of these rules gives wrong numbers in the tool and no error.
 
 ## Proposal
 
-Add one test class, `TestExtendDfContextualFeatures`, to `pipeline/run/tests/test_compute_contextual_features.py`. It has one shared fixture and four tests, about 200 lines. The function does not change.
+Add one test class, `TestExtendDfContextualFeatures`, to `pipeline/run/tests/test_compute_contextual_features.py`. It has one shared fixture and four tests. The function does not change.
 
 Decisions:
 
