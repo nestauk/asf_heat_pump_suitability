@@ -385,12 +385,13 @@ class TestFilterGdfDomesticUprns:
 
         # A square becomes a building footprint only if its case is "in a building".
         # The two "outside buildings" cases are a point with no footprint around it.
-        buildings_gdf = gpd.GeoDataFrame(
+        squares_gdf = gpd.GeoDataFrame(
             {"ID": "building_of_UPRN_" + cases["UPRN"].astype(str)}, geometry=squares
-        )[cases["in_building"]]
+        )
+        buildings_gdf = squares_gdf[cases["in_building"]]
         # Non-residential polygons are building footprints, so they are also in
         # buildings_gdf
-        non_residential_buildings_gdf = gpd.GeoDataFrame(geometry=squares)[
+        non_residential_buildings_gdf = squares_gdf[
             cases["in_non_residential_building"]
         ]
 
@@ -444,20 +445,17 @@ class TestFilterGdfDomesticUprns:
         if it is in a building, not in a non-residential building and not in the
         commercial EPC register."""
         uprn_gdf, buildings_gdf, non_residential_buildings_gdf = epc_rule_gdfs
-        # The function loads the commercial EPC register from S3. Replace that load, so
-        # that it gets the commercial EPC UPRNs of the cases table.
-        mocker.patch(
-            COMMERCIAL_EPC_LOADER,
-            return_value=uprn_gdf.loc[uprn_gdf["commercial_epc"], "UPRN"].to_numpy(),
-        )
+        # The two EPC lists come from the flags in the cases table
+        commercial_epc_uprns = uprn_gdf.query("commercial_epc")["UPRN"].to_numpy()
+        domestic_epc_uprns = uprn_gdf.query("domestic_epc")["UPRN"].to_numpy()
+        # The function loads the commercial EPC register from S3. Replace that load.
+        mocker.patch(COMMERCIAL_EPC_LOADER, return_value=commercial_epc_uprns)
 
         result = filter_gdf_domestic_uprns(
             uprn_gdf=uprn_gdf,
             buildings_gdf=buildings_gdf,
             non_residential_buildings_gdf=non_residential_buildings_gdf,
-            domestic_epc_uprns=uprn_gdf.loc[
-                uprn_gdf["domestic_epc"], "UPRN"
-            ].to_numpy(),
+            domestic_epc_uprns=domestic_epc_uprns,
         )
 
         kept = dict(zip(uprn_gdf["case"], uprn_gdf["UPRN"].isin(result["UPRN"])))
