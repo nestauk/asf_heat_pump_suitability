@@ -405,8 +405,14 @@ class TestFilterGdfDomesticUprns:
         The config threshold is 261.6 m2 per kept UPRN. A 900 m2 building is above it
         with 1 or 2 kept UPRNs (900 or 450 m2 each) and below it with 9 (100 m2 each).
 
-        The UPRN number is the building number, then the position in the building:
-        B1 holds 101, B2 holds 201 to 209, B3 holds 301 and 302, B4 holds 401 to 409.
+        The UPRNs are made-up numbers that show where each UPRN is. The first digit is
+        the building and the last digit counts the UPRNs in it. For example, UPRN 409
+        is the 9th UPRN in building B4. The UPRNs in each building are:
+
+            B1: 101
+            B2: 201 to 209
+            B3: 301 and 302
+            B4: 401 to 409
 
         Returns:
             tuple: (uprn_gdf, buildings_gdf). `uprn_gdf` has a "building" column with
