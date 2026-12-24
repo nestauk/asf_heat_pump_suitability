@@ -99,7 +99,7 @@ Frequencies are from release 20261030: 350 councils, 1,558,644 clusters.
 
 ## Verification
 
-- [ ] `uv run pytest asf_heat_pump_suitability/pipeline/run/tests/test_compute_contextual_features.py` passes.
-- [ ] Each of the four tests fails when its rule is changed in the function (for example, `fill_null("unknown")` removed, or `.is_null().sum()` removed).
-- [ ] The tests read no data from S3.
-- [ ] `git diff dev -- asf_heat_pump_suitability/pipeline/run/compute_contextual_features.py` is empty.
+- [x] `uv run pytest asf_heat_pump_suitability/pipeline/run/tests/test_compute_contextual_features.py` passes.
+- [x] Each of the four tests fails when its rule is changed in the function (for example, `fill_null("unknown")` removed, or `.is_null().sum()` removed).
+- [x] The tests read no data from S3.
+- [x] `git diff dev -- asf_heat_pump_suitability/pipeline/run/compute_contextual_features.py` is empty.
